@@ -329,6 +329,7 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 #restart-cook{min-height:44px;margin-bottom:8px}
 @media(max-width:360px){.step-row .row-action{min-width:40px;padding:4px}.amount-modes .chip{font-size:16px;padding:0 10px}}
 [hidden]{display:none!important}
+.recipe-sync-notice{max-width:640px;margin:0 auto;padding:10px 16px;background:var(--yolk-soft);font-size:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.recipe-sync-notice span{flex:1;min-width:180px}
 .amount-modes{display:grid;grid-template-columns:1fr;gap:8px}
 .amount-modes .mode-card{width:100%;border-radius:12px;min-height:60px;justify-content:space-between;text-align:left;white-space:normal;padding:10px 14px}
 .mode-card small{font-size:14px;color:var(--muted);line-height:1.4;margin-left:12px;text-align:right}
@@ -461,6 +462,7 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="update-notice" class="update-notice" role="status" hidden></div>
+<div id="recipe-sync-notice" class="recipe-sync-notice" role="status" hidden></div>
 <div id="app"></div>
 <div id="tabs"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -477,7 +479,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.16.0';
+const VERSION = '2.16.1';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -753,8 +755,10 @@ function recipeIcons(r, max = 3) {
 /* ---------- 狀態 ---------- */
 const S = {
   pw: store.get('pw', ''),
-  recipes: DEMO ? demoDb().recipes.filter(r => !r.deleted) : store.get('cache', []),
-  loading: false, loadedOnce: false, loadErr: false, lastLoad: 0, missing: false, lastList: '#/',
+  // 舊快取只在連線失敗時作為備援，不先顯示未確認的食譜。
+  recipes: DEMO ? demoDb().recipes.filter(r => !r.deleted) : [],
+  loading: false, loadedOnce: DEMO, usingCache: false, loadErr: false, lastLoad: 0, missing: false, lastList: '#/',
+  loadRequest: 0, recipeRevision: 0,
   view: '', cat: '全部', q: '', searchFoods: [], scroll: {},
   have: store.get('have', []), pantry: store.get('pantry', true), favs: store.get('favs', []),
   cz: store.get('cz', 1), cookState: {}, wake: null,
@@ -875,25 +879,55 @@ async function demoApi(action, d) {
 /* ---------- 資料 ---------- */
 const byId = id => S.recipes.find(r => r.id === id);
 function cacheRecipes() { if (!DEMO) store.set('cache', S.recipes); }
-function upsert(rec) { const i = S.recipes.findIndex(r => r.id === rec.id); if (i >= 0) S.recipes[i] = rec; else S.recipes.push(rec); cacheRecipes(); }
+function upsert(rec) { S.recipeRevision++; const i = S.recipes.findIndex(r => r.id === rec.id); if (i >= 0) S.recipes[i] = rec; else S.recipes.push(rec); cacheRecipes(); }
 async function loadRecipes(silent) {
   if (S.loading) return;
   S.loading = true;
   const requestPw=S.pw;
+  const request = ++S.loadRequest, revision = S.recipeRevision;
+  refreshRecipeViews();
   try {
     const out = await api('list');
-    if(S.pw!==requestPw){S.loading=false;return;}
+    if(S.pw!==requestPw || request!==S.loadRequest)return;
+    if(revision!==S.recipeRevision){S.loading=false;return loadRecipes(silent);}
     if(Array.isArray(out.ingredients))setFamilyFoods(out.ingredients);
-    S.recipes = out.recipes || []; S.loadedOnce = true; S.loadErr = false; S.lastLoad = Date.now(); cacheRecipes();
+    S.recipes = out.recipes || []; S.loadedOnce = true; S.usingCache = false; S.loadErr = false; S.lastLoad = Date.now(); cacheRecipes();
     S.favs = S.favs.filter(id => S.recipes.some(r => r.id === id)); store.set('favs', S.favs);
   } catch (e) {
+    if(S.pw!==requestPw || request!==S.loadRequest)return;
     S.loadErr = true;
     if (e.code === 'auth') { S.loading = false; logout('家庭密碼已經更改，請輸入新的密碼。'); return; }
+    if (!e.code && !S.loadedOnce && !S.recipes.length) {
+      const cached = store.get('cache', []);
+      if (Array.isArray(cached)) S.recipes = cached.filter(r => r && r.id && !r.deleted);
+    }
+    S.usingCache = S.recipes.length > 0;
     if (!silent || !S.recipes.length) toast(e.message);
   }
   S.loading = false;
+  refreshRecipeViews();
+}
+function renderRecipeSyncNotice() {
+  const el = $('#recipe-sync-notice'); if (!el) return;
+  el.hidden = !S.pw || !S.usingCache;
+  if (el.hidden) { el.innerHTML = ''; return; }
+  el.innerHTML = `<span>連線失敗，暫時顯示上次載入的食譜，可能不是最新資料。</span><button class="btn-sm" type="button" ${S.loading ? 'disabled' : ''}>${S.loading ? '重新連線中…' : '重新連線'}</button>`;
+  el.querySelector('button').onclick = () => loadRecipes(false);
+}
+function renderRecipeLoadState(el) {
+  if (S.loadedOnce || S.recipes.length) return false;
+  if (S.loading || !S.loadErr) {
+    el.innerHTML = '<p class="empty" role="status">正在載入食譜…</p>';
+  } else {
+    el.innerHTML = '<div class="empty"><p class="big">沒辦法載入食譜</p><p>請確認網路後再試一次。</p><button class="btn btn-primary" type="button">重新載入</button></div>';
+    el.querySelector('button').onclick = () => loadRecipes(false);
+  }
+  return true;
+}
+function refreshRecipeViews() {
+  renderRecipeSyncNotice();
   if (S.missing) { S.missing = false; route(); }
-  else if (S.view === 'home') { renderCats(); renderList(); renderToday(); }
+  else if (S.view === 'home') { renderHomeDraft(); renderCats(); renderList(); renderToday(); }
   else if (S.view === 'favs') renderFavList();
   else if (S.view === 'find') { renderCommon(); renderFindResults(); }
   if (S.view === 'ingredients') S.refreshIngredients?.();
@@ -912,6 +946,8 @@ function toggleFav(id) { S.favs = isFav(id) ? S.favs.filter(x => x !== id) : [id
 /* ---------- 路由 ---------- */
 const TAB_VIEWS = { home: 1, favs: 1, find: 1, settings: 1 };
 function route() {
+  if (S.view === 'edit' && E && !E.saved) E.saveDraft();
+  E = null;
   if (S.view) S.scroll[S.view] = window.scrollY;
   releaseWake(); clearStaleToast();
   document.body.classList.remove('cooking');
@@ -946,9 +982,10 @@ function setTabs(active) {
   </nav></div>`;
 }
 function renderMissing() {
-  if (S.loading || (!S.loadedOnce && !S.recipes.length && !S.loadErr)) {
+  if (!S.loadedOnce && !S.recipes.length) {
     S.missing = true;
-    app.innerHTML = `<div class="wrap"><div class="topbar"><a class="back" href="#/">${IC.back}返回</a></div><p class="empty">正在載入食譜…</p></div>`;
+    app.innerHTML = `<div class="wrap"><div class="topbar"><a class="back" href="#/">${IC.back}返回</a></div><div id="missing-state"></div></div>`;
+    renderRecipeLoadState($('#missing-state'));
     return;
   }
   app.innerHTML = `<div class="wrap"><div class="topbar"><a class="back" href="#/">${IC.back}返回</a></div>
@@ -989,6 +1026,8 @@ function renderLogin(msg) {
 }
 function logout(msg) {
   clearPrivatePhotos(); S.pw = ''; store.del('pw');S.recipes=[];store.del('cache');store.del('family-ingredients');setFamilyFoods([],false); S.view = 'login';
+  S.loadedOnce = false; S.usingCache = false; S.loadErr = false; S.lastLoad = 0; S.missing = false; renderRecipeSyncNotice();
+  S.loadRequest++; S.loading = false;
   releaseWake(); document.body.classList.remove('cooking'); setTabs(null);
   renderLogin(msg);
 }
@@ -1004,7 +1043,7 @@ function renderHome() {
   app.innerHTML = `<div class="wrap">
     <header class="brand"><span class="logo">${bentoSvg()}</span><h1>${esc(CONFIG.APP_NAME)}</h1></header>
     <p class="home-note">今天煮什麼</p>
-    ${store.get('draft:new') ? `<a class="draft-resume" href="#/new">繼續上次的食譜 <span>${esc(store.get('draft:new').title || '還沒取菜名')} →</span></a>` : ''}
+    <div id="home-draft"></div>
     ${DEMO ? `<div class="notice yolk"><p>示範模式：資料只存在這台裝置。</p></div>` : ''}
     ${a2hsTip()}
     <input class="search" id="q" type="search" placeholder="搜尋菜名或食材" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search" aria-label="搜尋食譜">
@@ -1017,7 +1056,12 @@ function renderHome() {
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   const off = $('#a2hs-off'); if (off) off.onclick = () => { store.set('a2hs-off', true); $('#a2hs').remove(); };
   $('#choose-search-foods').onclick = () => openIngredientPicker('search');
-  renderSearchFoods(); renderToday(); renderCats(); renderList();
+  renderHomeDraft(); renderSearchFoods(); renderToday(); renderCats(); renderList();
+}
+function renderHomeDraft() {
+  const el = $('#home-draft'); if (!el) return;
+  const draft = getRecipeDraft('draft:new');
+  el.innerHTML = draft ? `<a class="draft-resume" href="#/new">繼續上次的食譜 <span>${esc(draft.title || '還沒取菜名')} →</span></a>` : '';
 }
 function renderSearchFoods() {
   const el = $('#search-foods'); if (!el) return;
@@ -1064,12 +1108,9 @@ function cardHtml(r) {
 }
 function renderList() {
   const el = $('#list'); if (!el) return;
+  if (renderRecipeLoadState(el)) return;
   if (!S.recipes.length) {
-    el.innerHTML = S.loading && !S.loadedOnce
-      ? '<p class="empty">正在載入食譜…</p>'
-      : S.loadErr && !S.loadedOnce
-        ? '<div class="empty"><p class="big">沒辦法載入食譜</p><p>請確認網路後，到「設定」按「重新載入食譜」。</p></div>'
-        : '<div class="empty"><p class="big">還沒有食譜</p><p>按下面的「寫食譜」記下第一道菜。</p></div>';
+    el.innerHTML = '<div class="empty"><p class="big">還沒有食譜</p><p>按下面的「寫食譜」記下第一道菜。</p></div>';
     return;
   }
   const list = filtered();
@@ -1091,6 +1132,7 @@ function renderFavs() {
 }
 function renderFavList() {
   const el = $('#favlist'); if (!el) return;
+  if (renderRecipeLoadState(el)) return;
   const list = S.favs.map(byId).filter(Boolean);
   el.innerHTML = list.length
     ? `<div class="grid">${list.map(cardHtml).join('')}</div>`
@@ -1157,7 +1199,7 @@ function renderDetail(id) {
     ${ings.length ? `<h2 class="sec">食材<small>${ings.length} 樣</small></h2><ul class="ings">${ings.map(ingRow).join('')}</ul>` : ''}
     ${steps.length ? `<h2 class="sec">步驟<small>${steps.length} 步</small></h2><ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${r.tips ? `<h2 class="sec">調味與小提醒</h2><div class="tips">${nl2br(r.tips)}</div>` : ''}
-    ${store.get('draft:' + r.id) ? `<a class="draft-resume" href="#/edit/${enc(r.id)}">這支裝置有尚未儲存的修改<span>繼續修改 →</span></a>` : ''}
+    ${getRecipeDraft('draft:' + r.id, r) ? `<a class="draft-resume" href="#/edit/${enc(r.id)}">這支裝置有尚未儲存的修改<span>繼續修改 →</span></a>` : ''}
     ${needsText(r) ? `<div class="empty-panel"><p>這道菜還沒寫食材和步驟。</p><a class="btn btn-primary" href="#/edit/${enc(r.id)}">${IC.edit}補上內容</a></div>` : ''}
     ${r.updatedAt ? `<p class="updated">最後更新 ${fmtDate(r.updatedAt)}</p>` : ''}
   </div>`;
@@ -1546,18 +1588,47 @@ function activeFoods() {
   const ids = new Set(E.stepRows.flatMap(s => s.foods));
   return E.ingredientRows.filter(r => r.legacy || ids.has(r.id));
 }
-function initRecipeRows(f, draft) {
+function editableRecipeRows(f, draft) {
   const structured = stepDocument(f.steps);
-  E.ingredientRows = structured ? structured.foods.map(r => linkFood({...r, id:String(r.id), name:String(r.name || ''), amount:String(r.amount || ''), legacy:!!r.legacy})) : lines(f.ingredients).map(line => { const raw=stripBullet(line), name=ingName(raw); return linkFood({id:newId(), name, amount:raw.slice(name.length).trim(), legacy:true}); });
-  E.stepRows = structured ? structured.items.map(normalizeStep) : lines(f.steps).map(stripStepNo).map(normalizeStep);
-  if (!structured && draft && Array.isArray(draft._ingredientRows)) E.ingredientRows = draft._ingredientRows.map(r => linkFood({...r, id:String(r.id || newId()), name:String(r.name || ''), amount:String(r.amount || ''), legacy:true}));
-  if (!structured && draft && Array.isArray(draft._stepRows)) E.stepRows = draft._stepRows.map(normalizeStep);
-  if (!E.stepRows.length) E.stepRows.push(blankStep());
+  let foods = structured ? structured.foods.map(r => linkFood({...r, id:String(r.id), name:String(r.name || ''), amount:String(r.amount || ''), legacy:!!r.legacy})) : lines(f.ingredients).map(line => { const raw=stripBullet(line), name=ingName(raw); return linkFood({id:newId(), name, amount:raw.slice(name.length).trim(), legacy:true}); });
+  let steps = structured ? structured.items.map(normalizeStep) : lines(f.steps).map(stripStepNo).map(normalizeStep);
+  if (!structured && draft && Array.isArray(draft._ingredientRows)) foods = draft._ingredientRows.map(r => linkFood({...r, id:String(r.id || newId()), name:String(r.name || ''), amount:String(r.amount || ''), legacy:true}));
+  if (!structured && draft && Array.isArray(draft._stepRows)) steps = draft._stepRows.map(normalizeStep);
+  if (!steps.length) steps.push(blankStep());
   const legacyTips=String(f.tips || '').trim();
   if (legacyTips) {
-    const last=E.stepRows[E.stepRows.length-1];
+    const last=steps[steps.length-1];
     last.text=[last.text,legacyTips].filter(Boolean).join('\n\n');
   }
+  return {foods, steps};
+}
+function recipeDraftContent(recipe) {
+  const data = pick(recipe), {foods, steps} = editableRecipeRows(data, recipe);
+  const content = {};
+  for (const key of ['title','category','servings','time']) content[key] = data[key].trim();
+  content.photos = data.photos;
+  content.foods = foods.map(f => ({name:foodLabel(f), amount:foodAmount(f), legacy:!!f.legacy, ratioBase:f.ratioBase ? foodIdentity(f.ratioBase) : ''}));
+  content.steps = steps.map(s => ({text:s.text.trim(), action:s.action.trim(), heat:s.heat.trim(), duration:s.duration.trim(), foods:s.foods.map(id=>foods.findIndex(f=>f.id===id)).filter(i=>i>=0)})).filter(s=>s.text||s.action||s.heat||s.duration||s.foods.length);
+  return content;
+}
+function recipeDraftSignature(recipe) { return JSON.stringify(recipeDraftContent(recipe)); }
+function hasRecipeDraftContent(recipe) {
+  const c = recipeDraftContent(recipe);
+  return !!(c.title || c.category || c.servings || c.time || c.photos.length || c.foods.some(f=>f.name.trim()||f.amount.trim()) || c.steps.length);
+}
+function getRecipeDraft(key, base = null) {
+  const draft = store.get(key);
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return null;
+  const saved = key === 'draft:new' && S.loadedOnce ? S.recipes.find(r=>r.id===draft._id) : null;
+  if ((key === 'draft:new' && !hasRecipeDraftContent(draft)) || ((base || saved) && recipeDraftSignature(draft) === recipeDraftSignature(base || saved))) {
+    store.del(key); return null;
+  }
+  return draft;
+}
+function initRecipeRows(f, draft) {
+  const rows = editableRecipeRows(f, draft);
+  E.ingredientRows = rows.foods; E.stepRows = rows.steps;
+  const legacyTips = String(f.tips || '').trim();
   E.openStep = E.stepRows[draft ? E.stepRows.length-1 : 0];
   renderIngredientRows(); renderStepRows();
   $('#add-ingredient').onclick = () => openIngredientPicker('recipe');
@@ -1850,11 +1921,12 @@ function renderEditor(id) {
   if (id && !r) return renderMissing();
   const key = 'draft:' + (id || 'new');
   const base = r ? pick(r) : emptyRecipe();
-  const draft = store.get(key, null);
+  const draft = getRecipeDraft(key, r);
   let draftBody = null;
-  if (draft) { draftBody = pick(draft); if (JSON.stringify(draftBody) === JSON.stringify(base)) draftBody = null; }
+  if (draft) draftBody = pick(draft);
   const f = draftBody || base;
-  E = { id: id || (draft && draft._id) || newId(), key, isNew: !r, title: r ? r.title : '', baseAt: draftBody && draft._baseAt !== undefined ? draft._baseAt : (r ? r.updatedAt : ''), initial: JSON.stringify(base), photos: f.photos.map(pid => ({ id: pid, status: 'done' })) };
+  E = { id: id || (draft && draft._id) || newId(), key, isNew: !r, title: r ? r.title : '', baseAt: draftBody && draft._baseAt !== undefined ? draft._baseAt : (r ? r.updatedAt : ''), initial: recipeDraftSignature(base), photos: f.photos.map(pid => ({ id: pid, status: 'done' })) };
+  const editor = E;
   const cats = [...new Set([...DEFAULT_CATS, ...allCats()])];
   app.innerHTML = `<div class="wrap editor">
     <div class="topbar"><button class="back" id="cancel" type="button">${IC.back}返回</button><span>${r ? '修改食譜' : '寫一道新食譜'}</span><span style="width:70px"></span></div>
@@ -1899,9 +1971,13 @@ function renderEditor(id) {
   $('#f-ing').value = f.ingredients; $('#f-steps').value = f.steps;
   setCat(f.category); renderTiles(); renderIngPrev();
   const saveDraft = () => {
-    if (!E || E.key !== key || E.saved || S.view !== 'edit') return true;
+    if (E !== editor || E.saved || S.view !== 'edit') return true;
     const data = collect();
-    if (JSON.stringify(data) === E.initial) { store.del(key); return true; }
+    if (recipeDraftSignature(data) === E.initial || (E.isNew && !hasRecipeDraftContent(data))) {
+      store.del(key);
+      const status = $('#draft-status'); if (status) status.textContent = '沒有尚未儲存的內容。';
+      return true;
+    }
     const ok = store.set(key, { ...data, _id: E.id, _baseAt: E.baseAt, _ingredientRows: E.ingredientRows, _stepRows: E.stepRows });
     const status = $('#draft-status');
     if (status) status.textContent = ok ? '已暫存在這支裝置，還沒有' + (DEMO ? '加入示範食譜。' : '分享給家人。') : '暫存失敗，請先儲存食譜，或複製文字留存。';
@@ -2005,6 +2081,8 @@ async function uploadItem(item, ed = E) {
   if (ed === E) renderTiles();
 }
 async function save(force) {
+  const ed = E;
+  if (!ed || ed.saving) return;
   if (E.ingredientRows.some(row => !row.name.trim() && row.amount.trim())) { toast('有一項填了份量，還沒寫食材名稱。'); const i = E.ingredientRows.findIndex(row => !row.name.trim() && row.amount.trim()); document.querySelector(`[data-ing-name="${i}"]`).focus(); return; }
   syncRecipeRows();
   const data = collect();
@@ -2013,28 +2091,48 @@ async function save(force) {
   if (E.photos.some(p => p.status === 'uploading')) { toast('照片還在上傳，請等一下再儲存。'); return; }
   if (E.photos.some(p => p.status === 'error')) { toast('有照片上傳失敗，請點照片重試，或按 × 拿掉再儲存。'); return; }
   const btn = $('#save'); btn.disabled = true; btn.textContent = '儲存中…';
+  ed.saving = true;
   try {
-    const out = await api('save', { recipe: { id: E.id, ...data }, base: E.baseAt, force: !!force });
-    E.saved = true; upsert(out.recipe); store.del(E.key);
-    toast(DEMO ? '已儲存在這台裝置的示範食譜。' : '已儲存，全家都看得到。');
-    location.replace('#/r/' + enc(out.recipe.id));
+    const out = await api('save', { recipe: { id: ed.id, ...data }, base: ed.baseAt, force: !!force });
+    const {active, changed} = finishSavedRecipe(ed, data, out.recipe);
+    toast(changed ? '已儲存；剛才接著修改的內容已留在草稿。' : DEMO ? '已儲存在這台裝置的示範食譜。' : '已儲存，全家都看得到。');
+    if (active && !changed) location.replace('#/r/' + enc(out.recipe.id));
+    else if (!active) refreshRecipeViews();
   } catch (e) {
-    btn.disabled = false; btn.textContent = '儲存食譜';
     if (e.code === 'conflict') {
-      if (await confirmModal('有家人剛改過這道食譜', '在你修改的時候，這道食譜被別人更新了。要用你現在的版本蓋過去嗎？', '用我的版本', '先不要')) save(true);
+      if (E !== ed || S.view !== 'edit') { toast('這道食譜已被家人更新，你的修改仍留在草稿。'); return; }
+      if (await confirmModal('有家人剛改過這道食譜', '在你修改的時候，這道食譜被別人更新了。要用你現在的版本蓋過去嗎？', '用我的版本', '先不要')) { ed.saving = false; if (E === ed) await save(true); }
       else { toast('你的內容還留在這頁，可以先截圖或複製起來。'); loadRecipes(true); }
       return;
     }
     handleErr(e);
+  } finally {
+    ed.saving = false;
+    if (E === ed) { btn.disabled = false; btn.textContent = '儲存食譜'; }
   }
 }
+function finishSavedRecipe(ed, submitted, saved) {
+  upsert(saved);
+  const active = E === ed && S.view === 'edit', latest = store.get(ed.key);
+  const pending = active ? collect() : latest && latest._id === ed.id ? latest : null;
+  const changed = !!pending && recipeDraftSignature(pending) !== recipeDraftSignature(submitted);
+  ed.baseAt = saved.updatedAt; ed.initial = recipeDraftSignature(saved); ed.saved = !changed;
+  if (changed) {
+    if (active) ed.saveDraft();
+    else store.set(ed.key, {...pending, _baseAt:saved.updatedAt});
+  } else if (!latest || latest._id === ed.id) store.del(ed.key);
+  return {active, changed};
+}
 async function deleteRecipe(r) {
+  const ed = E;
   if (!await confirmModal(`要刪除「${r.title}」嗎？`, '刪除後可以到「設定」的「最近刪除」救回來。', '刪除', '先不要', true)) return;
   try {
     await api('delete', { id: r.id });
-    E && (E.saved = true); store.del('draft:' + r.id);
-    S.recipes = S.recipes.filter(x => x.id !== r.id); cacheRecipes();
-    location.replace(S.lastList || '#/');
+    if (ed && ed.id === r.id) ed.saved = true;
+    store.del('draft:' + r.id);
+    S.recipeRevision++; S.recipes = S.recipes.filter(x => x.id !== r.id); cacheRecipes();
+    if (E === ed && S.view === 'edit') location.replace(S.lastList || '#/');
+    else refreshRecipeViews();
     toast(`已刪除「${r.title}」。`, { label: '復原', fn: () => restoreRecipe(r.id) });
   } catch (e) { handleErr(e); }
 }
