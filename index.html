@@ -115,6 +115,25 @@ body.tabs .wrap{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 
 .badge.todo{background:var(--tomato-soft);color:var(--tomato-deep)}
 .empty{text-align:center;color:var(--muted);padding:32px 12px}
 .empty p{margin:4px 0}
+/* 載入中：食材插圖輪流跳、進度條慢慢前進、灰卡預告版面，讓人知道正在跑不是當掉 */
+.loading-state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 12px 4px;text-align:center}
+.loading-foods{display:flex;align-items:flex-end;justify-content:center;gap:12px;height:66px}
+.loading-foods img{width:50px;height:50px;object-fit:contain;animation:mb-hop 1.3s ease-in-out infinite}
+.loading-foods img:nth-child(2){animation-delay:.18s}.loading-foods img:nth-child(3){animation-delay:.36s}
+@keyframes mb-hop{0%,55%,100%{transform:translateY(0)}25%{transform:translateY(-14px)}}
+.loading-bar{width:min(240px,72%);height:10px;border-radius:999px;background:var(--rice);border:1px solid var(--line);overflow:hidden}
+.loading-bar span{display:block;height:100%;width:8%;border-radius:inherit;background:var(--yolk);animation:mb-fill 9s cubic-bezier(.12,.75,.3,1) forwards}
+@keyframes mb-fill{from{width:8%}to{width:92%}}
+.loading-text{margin:0;font-size:17px;line-height:1.5;color:var(--muted)}
+.skeleton-grid{margin-top:22px}
+.sk-tile,.sk-line{position:relative;overflow:hidden;background:var(--rice)}
+.sk-tile{aspect-ratio:1;border-radius:18px;border:1px solid var(--line)}
+.sk-line{height:16px;width:70%;border-radius:8px;margin:10px 2px 0}.sk-line.short{width:40%;height:12px;margin-top:8px}
+.sk-tile::after,.sk-line::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,#fffdf6cc 50%,transparent 75%);transform:translateX(-100%);animation:mb-shimmer 1.6s ease-in-out infinite}
+@keyframes mb-shimmer{to{transform:translateX(100%)}}
+/* 減少動態效果：不跳動、不掃光，但插圖淡入淡出、進度條照樣前進，畫面仍看得出在跑 */
+@keyframes mb-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.loading-foods img{animation-name:mb-pulse;animation-duration:1.6s}.sk-tile::after,.sk-line::after{animation:none}}
 .empty .big{font-size:22px;color:var(--soy)}
 .notice{background:var(--rice);border-radius:16px;padding:8px 14px;font-size:15px;line-height:1.55;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .notice.yolk{background:var(--yolk-soft)}
@@ -477,7 +496,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.1';
+const VERSION = '2.17.2';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -904,6 +923,7 @@ function upsert(rec) { S.recipeRevision++; const i = S.recipes.findIndex(r => r.
 async function loadRecipes(silent) {
   if (S.loading) return;
   S.loading = true;
+  S.loadStartedAt = Date.now();
   const requestPw=S.pw;
   const request = ++S.loadRequest, revision = S.recipeRevision;
   refreshRecipeViews();
@@ -935,10 +955,35 @@ function renderRecipeSyncNotice() {
   el.innerHTML = `<span>連線失敗，暫時顯示上次載入的食譜，可能不是最新資料。</span><button class="btn-sm" type="button" ${S.loading ? 'disabled' : ''}>${S.loading ? '重新連線中…' : '重新連線'}</button>`;
   el.querySelector('button').onclick = () => loadRecipes(false);
 }
+// 載入時間超過幾秒就換一句話，讓人知道還在跑。
+function loadingMessage() {
+  const elapsed = Date.now() - (S.loadStartedAt || Date.now());
+  return elapsed < 2500 ? '正在載入食譜…' : elapsed < 6000 ? '快好了，正在整理食材…' : '網路有點慢，再等一下下…';
+}
+function scheduleLoadingMessage(el) {
+  if (typeof setTimeout !== 'function') return;
+  if (typeof clearTimeout === 'function') clearTimeout(S.loadingTimer);
+  S.loadingTimer = setTimeout(() => {
+    const text = el.querySelector?.('.loading-text');
+    if (!text || !text.isConnected || !S.loading) return;
+    text.textContent = loadingMessage();
+    scheduleLoadingMessage(el);
+  }, 1000);
+}
 function renderRecipeLoadState(el) {
   if (S.loadedOnce || S.recipes.length) return false;
   if (S.loading || !S.loadErr) {
-    el.innerHTML = '<p class="empty" role="status">正在載入食譜…</p>';
+    // 重新畫面時，進度條從目前進度接著跑，不會跳回開頭。
+    const elapsed = Math.max(0, Date.now() - (S.loadStartedAt || Date.now()));
+    const food = name => `<img src="assets/ingredients/${name}.webp" width="50" height="50" alt="" decoding="async">`;
+    const skeleton = '<div class="sk-card"><div class="sk-tile"></div><div class="sk-line"></div><div class="sk-line short"></div></div>';
+    el.innerHTML = `<div class="loading-state" role="status">
+      <div class="loading-foods" aria-hidden="true">${food('egg')}${food('tomato')}${food('scallion')}</div>
+      <div class="loading-bar" aria-hidden="true"><span style="animation-delay:-${elapsed}ms"></span></div>
+      <p class="loading-text">${loadingMessage()}</p>
+    </div>
+    <div class="grid skeleton-grid" aria-hidden="true">${skeleton.repeat(6)}</div>`;
+    scheduleLoadingMessage(el);
   } else {
     el.innerHTML = '<div class="empty"><p class="big">沒辦法載入食譜</p><p>請確認網路後再試一次。</p><button class="btn btn-primary" type="button">重新載入</button></div>';
     el.querySelector('button').onclick = () => loadRecipes(false);
