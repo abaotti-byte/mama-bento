@@ -408,17 +408,15 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 .legacy-food{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}.legacy-food span{flex:1}
 
 /* Materials and steps share portions; the editor keeps quantities close to their names. */
-.material-row{padding:12px 0;border-bottom:1px solid var(--line)}
-.material-name{display:flex;align-items:center;gap:10px;min-width:0}
-.material-name>div{flex:1;min-width:0}.material-name strong{font-weight:500;overflow-wrap:anywhere}.material-name small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.material-name .editor-art{flex:none;object-fit:contain}.material-name .row-action{flex:none}
-.material-amount{display:flex;align-items:center;gap:8px;margin:8px 0 0 52px;flex-wrap:wrap}
-.material-amount .btn{font-size:16px;min-height:44px;padding:8px 16px;text-align:left;white-space:normal}
-.quantity-control{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;max-width:100%}
-.quantity-control button{border:0;background:var(--rice);min-width:44px;min-height:44px;cursor:pointer;font:inherit}
-.quantity-control .field{border:0;border-radius:0;width:62px;min-height:44px;padding:8px 2px;text-align:center;margin:0}
-.quantity-control span{padding-right:8px;font-size:15px}.quantity-control button:disabled{opacity:.35}
-.material-row>select{max-width:calc(100% - 52px);margin-left:52px;padding:8px 12px;min-height:44px;font-size:16px}.material-row>label{display:block;margin:8px 0 4px 52px}.material-row>.part-custom{margin-top:8px}
+.material-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.material-name{display:grid;grid-template-columns:36px minmax(0,1fr) auto 44px;align-items:center;gap:6px;min-width:0}
+.material-name>div{min-width:0}.material-name strong{font-size:17px;font-weight:500;overflow-wrap:anywhere}.material-name small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.material-name .editor-art{width:36px;height:36px;object-fit:contain}
+.material-amount-button{border:1px solid var(--line);background:var(--rice);border-radius:12px;min-height:44px;min-width:72px;max-width:150px;padding:8px 10px;font:inherit;font-size:16px;color:var(--soy);cursor:pointer;overflow-wrap:anywhere;white-space:normal}
+.material-amount-detail{margin:4px 0 0 42px;font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.material-remove{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+.material-remove svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}.material-remove:hover{background:var(--rice)}
+.material-row>select{max-width:calc(100% - 42px);margin-left:42px;padding:8px 12px;min-height:44px;font-size:16px}.material-row>label{display:block;margin:6px 0 4px 42px}.material-row>.part-custom{margin-top:8px}
 .material-empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:16px}
 #add-ingredient{margin-top:14px}.material-totals{margin:12px 0;padding:12px;background:var(--rice);border-radius:12px}
 .chip-art{width:26px;height:26px;object-fit:contain;flex:none}.step-food-choices .chip{height:auto;min-height:48px;padding:8px 10px;gap:6px;white-space:normal;text-align:left;max-width:100%}
@@ -427,7 +425,7 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 .more-actions .chips{padding-top:4px}.custom-time .field{margin-top:4px;font-size:16px}.portion-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}.portion-row>span{flex:1;min-width:80px}.portion-row .row-action{font-size:14px;white-space:normal}
 .step-row .step-label{margin:14px 0 8px}.step-row .chips{gap:6px}.step-row .chips .chip{min-height:44px}.step-row .optional{font-size:13px;font-weight:400}
 .save-actions{display:grid;grid-template-columns:1fr 2fr;gap:10px}.recipe-preview{display:flex;flex-direction:column;max-height:90dvh}.recipe-preview .picker-body{overflow:auto;flex:1;min-height:0}.recipe-preview h1{font-size:26px;margin:8px 0 16px}.recipe-preview h2{font-size:21px}.recipe-preview .picker-head h2{font-size:18px;margin:0}.preview-steps{padding-left:26px}.preview-steps li{padding:8px 0 12px 4px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.preview-tips{white-space:pre-wrap;overflow-wrap:anywhere}.preview-photos{display:flex;gap:8px;overflow:auto}.preview-photos img{width:100%;max-height:280px;object-fit:contain;flex:none;border-radius:12px}
-@media(max-width:360px){.material-amount{margin-left:0}.step-row{padding:10px}.quantity-control .field{width:52px}}
+@media(max-width:360px){.material-name{grid-template-columns:30px minmax(0,1fr) auto 44px;gap:4px}.material-name .editor-art{width:30px;height:30px}.material-amount-button{min-width:68px;max-width:100px;padding:8px 6px;font-size:15px}.material-amount-detail{margin-left:34px}.step-row{padding:10px}}
 
 /* Keep the main step editor to ingredients and an action; details are optional. */
 .step-heading-bar{display:flex;align-items:flex-start;gap:8px}.step-heading-bar .step-heading{flex:1;min-width:0}
@@ -454,7 +452,7 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 .editor{overflow-anchor:none}
 .step-food-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 2px}.step-food-heading .step-label{font-size:17px;margin:0}.step-food-heading .row-action{text-decoration:none;font-size:14px;padding:6px;flex:none}
-.action-main>.chip{height:44px;min-height:44px}.step-addons{margin-top:8px;padding-top:4px}.step-navigation{position:sticky;bottom:var(--editor-save-height,calc(112px + env(safe-area-inset-bottom)));z-index:3;background:var(--rice);margin-top:8px;padding-top:8px;padding-bottom:4px}
+.action-main>.chip{height:44px;min-height:44px}.step-addons{margin-top:8px;padding-top:4px}.step-navigation{margin-top:8px;padding-top:8px;padding-bottom:4px}
 .amount-dialog:has([data-mode][aria-pressed="true"]) .amount-modes{display:flex;gap:6px}.amount-dialog:has([data-mode][aria-pressed="true"]) .mode-card{flex:1;padding:8px 6px;min-width:0;font-size:15px;justify-content:center;white-space:nowrap}.amount-dialog:has([data-mode][aria-pressed="true"]) .mode-card small{display:none}
 .field.step-method{min-height:108px;line-height:1.6;font-size:17px;resize:vertical;scroll-margin-bottom:180px}.steps li{white-space:pre-wrap}
 .update-notice{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 14px;background:#fff0bb;color:#513a24;font-size:15px}.update-notice button{flex:none;min-height:44px}
@@ -479,7 +477,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.16.1';
+const VERSION = '2.17.0';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -495,7 +493,7 @@ const FOOD_DEFINITIONS = [
   {"id":"雞肉","name":"雞肉","art":"chicken","category":"肉類","aliases":["土雞腿","雞腿肉","土雞腿肉"],"variants":["土雞腿","雞腿肉","土雞腿肉"]},
   {"id":"魚","name":"魚","art":"fish","category":"魚與海鮮"},
   {"id":"蝦子","name":"蝦子","art":"shrimp","category":"魚與海鮮","aliases":["蝦"]},
-  {"id":"蛤蠣","name":"蛤蠣","art":"clam-dark","category":"魚與海鮮","aliases":["蛤蜊"]},
+  {"id":"蛤蠣","name":"蛤蜊","art":"clam-dark","category":"魚與海鮮","aliases":["蛤蠣"]},
   {"id":"花枝","name":"花枝","art":"cuttlefish","category":"魚與海鮮"},
   {"id":"透抽","name":"透抽","art":"squid","category":"魚與海鮮"},
   {"id":"小卷","name":"小卷","art":"small-squid","category":"魚與海鮮","aliases":["小捲"]},
@@ -589,12 +587,21 @@ const FOOD_DEFINITIONS = [
   {"id":"米粉","name":"米粉","art":"rice-vermicelli","category":"米麵其他"},
   {"id":"麵線","name":"麵線","art":"misua","category":"米麵其他"},
   {"id":"粄條","name":"粄條","art":"flat-rice-noodles","category":"米麵其他"},
-  {"id":"糯米","name":"糯米","art":"glutinous-rice","category":"米麵其他"}
+  {"id":"糯米","name":"糯米","art":"glutinous-rice","category":"米麵其他"},
+  {"id":"麵腸","name":"麵腸","art":"mianchang.png","category":"米麵其他"},
+  {"id":"酸菜","name":"酸菜","art":"pickled-mustard.png","category":"醃漬與加工","options":["包心酸菜","帶葉酸菜"],"optionLabel":"種類"}
 ];
 let FAMILY_FOODS = [];
 function allFoodDefinitions() {
-  const records=new Map(FAMILY_FOODS.map(f=>[f.id,f]));
-  for(const food of FOOD_DEFINITIONS)records.set(food.id,food);
+  const records=new Map(FOOD_DEFINITIONS.map(f=>[f.id,f]));
+  for(const food of FAMILY_FOODS) {
+    const base=records.get(food.id);
+    if(base && food.catalogSchema!==1)continue; // Old cached custom rows must not replace updated built-ins.
+    records.set(food.id,{...base,...food,art:food.art||base?.art||null,
+      options:food.options?.length?food.options:base?.options,
+      optionLabel:food.optionLabel||base?.optionLabel,
+      aliases:[...new Set([food.id,base?.name,...(base?.aliases||[]),...(food.aliases||[])].filter(Boolean))]});
+  }
   return [...records.values()];
 }
 const FOOD_ART = Object.fromEntries(FOOD_DEFINITIONS.map(f => [f.name, f.art]));
@@ -701,7 +708,8 @@ function foodArtError(img) {
   }
 }
 window.addEventListener('online', retryFoodArt);
-const ingSvg = (k, cls = '') => ING[k] ? `<img class="food-art ${cls}" src="assets/ingredients/${k}.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="foodArtError(this)">` : foodArtPlaceholder(cls);
+const foodArtFile = k => typeof k==='string' && /^[a-z0-9][a-z0-9_-]{0,79}(?:\.(?:webp|png))?$/.test(k) ? (/\.(?:webp|png)$/.test(k)?k:k+'.webp') : '';
+const ingSvg = (k, cls = '') => foodArtFile(k) ? `<img class="food-art ${cls}" src="assets/ingredients/${foodArtFile(k)}" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="foodArtError(this)">` : foodArtPlaceholder(cls);
 const bentoSvg = () => `<svg viewBox="0 0 120 120" aria-hidden="true">${BENTO.svg}</svg>`;
 
 /* ---------- 小工具 ---------- */
@@ -1173,7 +1181,7 @@ function openToday() {
 /* ---------- 食譜內頁 ---------- */
 function ingRow(line) {
   const t = stripBullet(line), raw = ingName(t), n = foodLabel(raw), amt = t.slice(raw.length).trim(), k = ingIcon(n || t);
-  return `<li><span class="ii ${k ? '' : 'none'}" style="${k ? `background:${ING[k].bg}` : ''}">${k ? ingSvg(k) : ''}</span><span class="iname">${esc(n || t)}</span>${amt ? `<span class="iamt">${esc(amt)}</span>` : ''}</li>`;
+  return `<li><span class="ii ${k ? '' : 'none'}" style="${k ? `background:${ING[k]?.bg||'#F5F1E8'}` : ''}">${k ? ingSvg(k) : ''}</span><span class="iname">${esc(n || t)}</span>${amt ? `<span class="iamt">${esc(amt)}</span>` : ''}</li>`;
 }
 function renderDetail(id) {
   const r = byId(id); if (!r) return renderMissing();
@@ -1235,7 +1243,7 @@ function renderCook(id) {
     <button class="link" id="restart-cook" type="button">重新做一次</button>
     <p class="wake" id="wake"></p>
     ${r.tips ? `<details class="cook-notes" open><summary>調味與小提醒</summary><div>${nl2br(r.tips)}</div></details>` : ''}
-    ${ings.length ? `<details class="cook-ings" open><summary>食材，備好一樣就點一下</summary><ul>${ings.map((l, i) => { const k = ingIcon(ingName(l)); return `<li><button class="ck ${st.ing.has(i) ? 'on' : ''}" data-ing="${i}" aria-pressed="${st.ing.has(i)}"><span class="box">${IC.check}</span>${k ? `<span class="ii" style="background:${ING[k].bg}">${ingSvg(k)}</span>` : ''}<span>${esc(l)}</span></button></li>`; }).join('')}</ul></details>` : ''}
+    ${ings.length ? `<details class="cook-ings" open><summary>食材，備好一樣就點一下</summary><ul>${ings.map((l, i) => { const k = ingIcon(ingName(l)); return `<li><button class="ck ${st.ing.has(i) ? 'on' : ''}" data-ing="${i}" aria-pressed="${st.ing.has(i)}"><span class="box">${IC.check}</span>${k ? `<span class="ii" style="background:${ING[k]?.bg||'#F5F1E8'}">${ingSvg(k)}</span>` : ''}<span>${esc(l)}</span></button></li>`; }).join('')}</ul></details>` : ''}
     ${steps.length ? `<ol class="cook-steps" id="csteps">${steps.map((s, i) => `<li class="cstep" data-step="${i}" role="button" tabindex="0"><span class="cnum">${i + 1}</span><span class="ctext">${esc(s)}</span></li>`).join('')}</ol><p class="finished" id="fin" hidden>全部完成了，開動！</p>` : '<p class="empty">這道食譜還沒有步驟。</p>'}
     ${steps.length ? `<div class="cook-bar"><button class="btn btn-secondary" id="prev">上一步</button><button class="btn btn-primary" id="next">完成這一步</button></div>` : ''}
   </div>`;
@@ -1287,6 +1295,7 @@ const FOOD_GROUPS = {
   '蔬菜': { '葉菜':['大白菜','地瓜葉','小白菜','高麗菜','空心菜','菠菜','芹菜','莧菜','豆芽菜'], '瓜果與豆類':['茄子','青椒','小黃瓜','絲瓜','番茄','瓠瓜','四季豆','苦瓜','冬瓜','南瓜'], '根莖與其他':['綠花椰菜','白花椰菜','紅蘿蔔','白蘿蔔','洋蔥','馬鈴薯','竹筍','蘆筍','玉米'] }
 };
 let FOOD_ALIASES = Object.fromEntries(FOOD_DEFINITIONS.map(f => [f.name, [...new Set([f.id,...(f.aliases || [])])].filter(n => n !== f.name)]));
+const FOOD_GROUP_IDS = JSON.parse(JSON.stringify(FOOD_GROUPS));
 // Subgroups reference stable IDs too, so renames cannot leave stale picker labels.
 for (const groups of Object.values(FOOD_GROUPS)) for (const key of Object.keys(groups)) groups[key] = groups[key].map(foodLabel);
 const PROTEIN_PARTS = {
@@ -1295,29 +1304,37 @@ const PROTEIN_PARTS = {
   '雞肉':['雞腿','雞胸','雞翅','全雞','雞里肌'],
   '魚':['石斑魚','鯊魚','鯖魚','虱目魚','鮭魚','鱈魚','鱸魚','吳郭魚']
 };
-function proteinInfo(value) { const name = typeof value === 'object' ? String(value.name || '') : String(value || ''); const food = foodDefinition(value); if ((food?.variants || []).includes(name)) return null; const base = food?.id || name.replace(/（[^）]*）$/, ''); if (!Object.hasOwn(PROTEIN_PARTS, base)) return null; return {base, part:name.match(/（([^）]*)）$/)?.[1] || ''}; }
+function foodPartOptions(value) { const food=foodDefinition(value); return food?.options?.length?food.options:(PROTEIN_PARTS[food?.id||value]||[]); }
+function proteinInfo(value) { const name = typeof value === 'object' ? String(value.name || '') : String(value || ''); const food = foodDefinition(value); if ((food?.variants || []).includes(name)) return null; const base = food?.id || name.replace(/（[^）]*）$/, ''); if (!foodPartOptions(base).length) return null; return {base, part:name.match(/（([^）]*)）$/)?.[1] || ''}; }
 function canonicalFood(value) {
   const name = foodLabel(value);
   const legacy = {'青蔥':'蔥','蒜頭':'蒜','豬五花':'豬肉','雞腿肉':'雞肉','豬絞肉':'豬肉'}; if(legacy[name]) return foodLabel(legacy[name]);
   const protein = proteinInfo(name); if(protein) return foodLabel(protein.base);
-  for(const [base, parts] of Object.entries(PROTEIN_PARTS)) if(parts.includes(name)) return foodLabel(base);
+  for(const food of allFoodDefinitions()) if(foodPartOptions(food.id).includes(name)) return food.name;
   for(const [n, aliases] of Object.entries(FOOD_ALIASES)) if(aliases.includes(name)) return n;
   return name;
 }
 function proteinControl(row, i, suffix = '') {
   const info = proteinInfo(row); if(!info) return '';
-  const label = info.base === '魚' ? '魚種' : '部位';
-  const options = PROTEIN_PARTS[info.base];
+  const label = foodDefinition(row)?.optionLabel || (info.base === '魚' ? '魚種' : '部位');
+  const options = foodPartOptions(info.base);
   const custom = info.part && !options.includes(info.part);
-  return `<label class="hint" for="part-${i}${suffix}">${label}（可略過）</label><select class="field" id="part-${i}${suffix}" data-part="${i}" aria-label="食材 ${i+1} ${label}"><option value="">不指定${label}</option>${options.map(n => `<option value="${esc(n)}" ${info.part === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__custom" ${custom ? 'selected' : ''}>自己填${label}</option></select><input class="field part-custom" data-custom-part="${i}" data-protein-base="${info.base}" aria-label="自訂${label}" placeholder="輸入${label}" value="${custom ? esc(info.part) : ''}" ${custom ? '' : 'hidden'}>`;
+  return `<label class="hint" for="part-${i}${suffix}">${label}（可略過）</label><select class="field" id="part-${i}${suffix}" data-part="${i}" aria-label="食材 ${i+1} ${label}"><option value="">不指定${label}</option>${options.map(n => `<option value="${esc(n)}" ${info.part === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__custom" ${custom ? 'selected' : ''}>自己填${label}</option></select><input class="field part-custom" data-custom-part="${i}" data-protein-base="${esc(info.base)}" aria-label="自訂${label}" placeholder="輸入${label}" value="${custom ? esc(info.part) : ''}" ${custom ? '' : 'hidden'}>`;
 }
 
 function setFamilyFoods(foods, persist = true) {
   const seen=new Set();
-  FAMILY_FOODS=(Array.isArray(foods)?foods:[]).filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string'&&f.id.trim()&&f.name.trim()).filter(f=>{if(seen.has(f.id))return false;seen.add(f.id);return true;}).map(f=>({id:f.id,name:f.name,category:FOOD_CATEGORIES.includes(f.category)?f.category:'其他',aliases:[f.id],art:null}));
+  FAMILY_FOODS=(Array.isArray(foods)?foods:[]).filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string'&&f.id.trim()&&f.name.trim()).filter(f=>{if(seen.has(f.id))return false;seen.add(f.id);return true;}).map(f=>({id:f.id,name:f.name,category:FOOD_CATEGORIES.includes(f.category)?f.category:'其他',aliases:[f.id],
+    catalogSchema:f.catalogSchema===1?1:0,art:foodArtFile(f.art)?f.art:null,
+    options:[...new Set((Array.isArray(f.options)?f.options:[]).filter(n=>typeof n==='string'&&n.trim()&&n.length<=60&&!/[\r\n\x00-\x1f]/.test(n)))].slice(0,60),
+    optionLabel:typeof f.optionLabel==='string'?f.optionLabel.slice(0,12):''}));
   const all=allFoodDefinitions();
   FOOD_CATALOG=FOOD_CATEGORIES.map(c=>[c,all.filter(f=>f.category===c).map(f=>f.name)]);
   FOOD_ALIASES=Object.fromEntries(all.map(f=>[f.name,[...new Set([f.id,...(f.aliases||[])])].filter(n=>n!==f.name)]));
+  for(const [category,groups] of Object.entries(FOOD_GROUP_IDS))for(const [group,ids] of Object.entries(groups))
+    FOOD_GROUPS[category][group]=ids.map(id=>foodDefinition(id)).filter(f=>f?.category===category).map(f=>f.name);
+  SEASONING_ICONS.clear();
+  all.filter(f=>f.category==='調味料'||['豆豉','菜脯'].includes(f.id)).forEach(f=>SEASONING_ICONS.add(f.art));
   if(persist)store.set('family-ingredients',FAMILY_FOODS);
 }
 function foodCategoryOptions() {
@@ -1394,7 +1411,7 @@ function renderIngredientPage() {
     const used = S.recipes.flatMap(r => recipeIngredientLines(r).map(ingName).map(canonicalFood)).filter(Boolean);
     const all = [...new Set([...catalog, ...used, ...favorites])];
     const names = (query.trim() || category === '全部') ? all : category === '常用' ? [...favorites] : subgroup ? FOOD_GROUPS[category][subgroup] : FOOD_CATALOG.find(([c]) => c === category)[1];
-    const shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + (PROTEIN_PARTS[foodIdentity(n)] || []).join('')).includes(query.trim()));
+    const shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + foodPartOptions(n).join('')).includes(query.trim()));
     $('#ingredient-category-label').textContent = `分類：${category} ▾`;
     $('#ingredient-context').textContent = query.trim() ? '搜尋所有分類' : category === '常用' ? '只有你加星星的食材會出現在這裡。' : '常用食材只記在自己的裝置。';
     $('#ingredient-subgroups').innerHTML = !query.trim() && FOOD_GROUPS[category] ? ['', ...Object.keys(FOOD_GROUPS[category])].map(g => `<button type="button" class="chip ${g === subgroup ? 'on' : ''}" aria-pressed="${g === subgroup}" data-ingredient-group="${esc(g)}">${esc(g || '全部' + category)}</button>`).join('') : '';
@@ -1439,11 +1456,6 @@ function focusStepEditor(index) {
   heading?.focus({preventScroll:true});
   heading?.scrollIntoView?.({block:'start',behavior:'instant'});
 }
-function updateStepNavOffset() {
-  const editor=$('.editor'), height=$('.editor .savebar')?.getBoundingClientRect?.()?.height;
-  if(height) editor?.style?.setProperty('--editor-save-height',`${height+10}px`);
-}
-window.addEventListener('resize',updateStepNavOffset);
 function openIngredientPicker(target = 'recipe') {
   const stepIndex = typeof target === 'number' ? target : null;
   const fridge = target === 'fridge', search = target === 'search';
@@ -1471,7 +1483,7 @@ function openIngredientPicker(target = 'recipe') {
     const latestNames = S.recipes.flatMap(r => recipeIngredientLines(r).map(ingName).map(canonicalFood)).filter(Boolean);
     const allNames = [...new Set([...catalogNames, ...latestNames, ...common, ...selected])];
     const names = (query.trim() || category === '全部') ? allNames : category === '常用' ? [...common] : subgroup ? FOOD_GROUPS[category][subgroup] : FOOD_CATALOG.find(([c]) => c === category)[1];
-    const shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + (PROTEIN_PARTS[foodIdentity(n)] || []).join('')).includes(query.trim()));
+    const shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + foodPartOptions(n).join('')).includes(query.trim()));
     $('#food-category-label').textContent = `分類：${category} ▾`;
     $('#food-context').textContent = query.trim() ? '搜尋所有分類（含肉類部位與魚種）' : category === '常用' ? '點食材右上角的星星，加入或移除常用。' : category === '肉類' ? (search ? '選雞肉、豬肉或牛肉，包含各部位的食譜。' : '先選肉類，加入後再選部位。') : category === '魚與海鮮' ? (search ? '選「魚」會包含各種魚的食譜。' : '選「魚」後，可以再選魚種。') : '點選需要的食材，選好的會保留。';
     $('#food-subgroups').innerHTML = !query.trim() && FOOD_GROUPS[category] ? ['', ...Object.keys(FOOD_GROUPS[category])].map(g => `<button class="chip ${g === subgroup ? 'on' : ''}" data-food-subgroup="${esc(g)}" aria-pressed="${g === subgroup}" type="button">${esc(g || '全部' + category)}</button>`).join('') : '';
@@ -1645,7 +1657,6 @@ function syncRecipeRows(refreshMaterials = true) {
   document.querySelectorAll('[data-step-summary]').forEach(el => { el.textContent = stepSummary(+el.dataset.stepSummary); });
   document.querySelectorAll('[data-step-timing]').forEach(el => { el.textContent = stepTimingLabel(E.stepRows[+el.dataset.stepTiming]); });
   E.saveDraft();
-  updateStepNavOffset();
 }
 function numericAmount(amount) {
   const m = amount.match(/^(半|\d+(?:\.\d+)?)([^\d：＝＋]*)$/);
@@ -1691,20 +1702,17 @@ function renderIngredientTotals() {
 function renderIngredientRows() {
   const foods=activeFoods(), root=$('#ingredient-rows');
   root.innerHTML = foods.length ? foods.map(r => {
-    const j=E.ingredientRows.indexOf(r), n=numericAmount(r.amount), uses=E.stepRows.flatMap((s,i)=>s.foods.includes(r.id)?[i+1]:[]);
+    const amount=foodAmount(r), ratio=amount.match(/＝([0-9.]+)：([0-9.]+)/);
+    const amountLabel=ratio?`${ratio[1]}：${ratio[2]}`:amount;
+    const j=E.ingredientRows.indexOf(r), uses=E.stepRows.flatMap((s,i)=>s.foods.includes(r.id)?[i+1]:[]);
     return `<div class="material-row" data-material="${esc(r.id)}">
-      <div class="material-name">${ingSvg(ingIcon(r),'editor-art')}<div><strong>${esc(foodLabel(r))}</strong><small>${uses.length?'用在步驟 '+uses.join('、'):'還沒選進步驟'}</small></div><button type="button" class="row-action" data-remove-food="${esc(r.id)}" aria-label="移除${esc(foodLabel(r))}">移除</button></div>
-      <div class="material-amount">${n ? `<div class="quantity-control"><button type="button" data-quantity-delta="-1" data-row="${j}" aria-label="減少${esc(foodLabel(r))}份量" ${n.number<=.5?'disabled':''}>−</button><input class="field" type="text" inputmode="decimal" value="${n.number}" data-quantity="${j}" data-unit="${esc(n.unit)}" aria-label="${esc(foodLabel(r))}數量"><span>${esc(n.unit)}</span><button type="button" data-quantity-delta="1" data-row="${j}" aria-label="增加${esc(foodLabel(r))}份量">＋</button></div>` : ''}<button type="button" class="${n?'row-action':'btn btn-secondary'}" data-pick-amount="${j}" aria-label="${esc(foodLabel(r))}份量">${esc(n?'改量法':foodAmount(r) || '選份量')}</button></div>
+      <div class="material-name">${ingSvg(ingIcon(r),'editor-art')}<div><strong>${esc(foodLabel(r))}</strong><small>${uses.length?'用在步驟 '+uses.join('、'):'還沒選進步驟'}</small></div><button type="button" class="material-amount-button" data-pick-amount="${j}" aria-label="${esc(foodLabel(r))}份量：${esc(foodAmount(r)||'未填')}">${esc(amountLabel||'選份量')}</button><button type="button" class="material-remove" data-remove-food="${esc(r.id)}" aria-label="移除${esc(foodLabel(r))}">${IC.trash}</button></div>
+      ${ratio?`<p class="material-amount-detail">${esc(amount)}</p>`:''}
       ${proteinControl(r,j)}
     </div>`;
   }).join('') : '<p class="material-empty">先選食材；之後在每一步點選要用哪幾樣。</p>';
   renderIngredientTotals();
   root.oninput = e => {
-    if(e.target.dataset.quantity!==undefined) {
-      const value=e.target.value.trim(), valid=value==='' || /^\d+(?:\.\d+)?$/.test(value);
-      e.target.setCustomValidity(valid?'':'請填數字，例如 1 或 0.5。');
-      if(valid) { E.ingredientRows[+e.target.dataset.quantity].amount=value?value+e.target.dataset.unit:''; renderStepRows(); syncRecipeRows(false); }
-    }
     if(e.target.dataset.customPart!==undefined) { const r=E.ingredientRows[+e.target.dataset.customPart]; r.name=e.target.dataset.proteinBase+(e.target.value.trim()?`（${e.target.value.trim()}）`:''); e.target.closest('.material-row').querySelector('strong').textContent=foodLabel(r); renderStepRows(); syncRecipeRows(false); }
   };
   root.onchange = e => {
@@ -1713,16 +1721,10 @@ function renderIngredientRows() {
       if(e.target.value==='__custom') { const input=e.target.parentElement.querySelector('[data-custom-part]'); input.hidden=false; input.focus(); return; }
       r.name=info.base+(e.target.value?`（${e.target.value}）`:''); renderStepRows(); syncRecipeRows();
     }
-    if(e.target.dataset.quantity!==undefined && !e.target.checkValidity()) { e.target.reportValidity(); e.target.value=numericAmount(E.ingredientRows[+e.target.dataset.quantity].amount)?.number ?? ''; e.target.setCustomValidity(''); }
   };
   root.onclick = e => {
     const b=e.target.closest('button'); if(!b)return;
     if(b.dataset.pickAmount!==undefined) { openAmountPicker(+b.dataset.pickAmount); return; }
-    if(b.dataset.quantityDelta!==undefined) {
-      const r=E.ingredientRows[+b.dataset.row], n=numericAmount(r.amount); if(!n)return;
-      const delta=+b.dataset.quantityDelta, amount=Math.round((n.number+(delta<0&&n.number<=1?-.5:delta))*1000000)/1000000;
-      r.amount=Math.max(.5,amount)+n.unit; renderStepRows(); syncRecipeRows(); $(`[data-quantity="${b.dataset.row}"]`)?.focus(); return;
-    }
     if(b.dataset.removeFood) {
       const id=b.dataset.removeFood, ed=E, index=E.ingredientRows.findIndex(r=>r.id===id), removed=E.ingredientRows[index], links=E.stepRows.filter(s=>s.foods.includes(id)).map(s=>({step:s,index:s.foods.indexOf(id)}));
       removeRecipeFood(id); renderStepRows(); syncRecipeRows();
@@ -1752,7 +1754,6 @@ function stepDescription(step) {
   return [step.action.trim(),step.text].filter(Boolean).join('。');
 }
 function renderStepRows() {
-  updateStepNavOffset();
   const root=$('#step-rows'), existingDetails=new Set([...document.querySelectorAll('#step-rows details')].map(d=>d.dataset.detail)), opened=new Set([...document.querySelectorAll('#step-rows details[open]')].map(d=>d.dataset.detail));
   const picks=(i,key,value,options)=>options.map(v=>`<button type="button" class="chip ${value===v?'on':''}" data-step-choice="${i}" data-choice="${key}" data-value="${esc(v)}" aria-pressed="${value===v}">${esc(v)}</button>`).join('');
   const foods=activeFoods();
