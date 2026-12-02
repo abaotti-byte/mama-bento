@@ -477,7 +477,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.0';
+const VERSION = '2.17.1';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -592,7 +592,11 @@ const FOOD_DEFINITIONS = [
   {"id":"酸菜","name":"酸菜","art":"pickled-mustard.png","category":"醃漬與加工","options":["包心酸菜","帶葉酸菜"],"optionLabel":"種類"}
 ];
 let FAMILY_FOODS = [];
-function allFoodDefinitions() {
+// 合併後的食材清單與查詢表只在 FAMILY_FOODS 被換成新陣列（setFamilyFoods）時重建。
+// 2.17 雲端目錄有上百筆後，每次查詢都重建會讓食譜清單、食材頁每次切換卡約一秒。
+let FOOD_INDEX = null;
+function foodIndex() {
+  if (FOOD_INDEX && FOOD_INDEX.family === FAMILY_FOODS) return FOOD_INDEX;
   const records=new Map(FOOD_DEFINITIONS.map(f=>[f.id,f]));
   for(const food of FAMILY_FOODS) {
     const base=records.get(food.id);
@@ -602,15 +606,24 @@ function allFoodDefinitions() {
       optionLabel:food.optionLabel||base?.optionLabel,
       aliases:[...new Set([food.id,base?.name,...(base?.aliases||[]),...(food.aliases||[])].filter(Boolean))]});
   }
-  return [...records.values()];
+  const list=[...records.values()], byId=new Map(), byWord=new Map();
+  // 與原本 Array.find 相同：清單中較前面的食材優先。
+  for(const f of list) {
+    if(!byId.has(f.id))byId.set(f.id,f);
+    for(const word of [f.id,f.name,...(f.aliases || [])]) if(!byWord.has(word))byWord.set(word,f);
+  }
+  const names=list.flatMap(f=>[f.name,f.id,...(f.aliases||[])]).sort((a,b)=>b.length-a.length);
+  return FOOD_INDEX={family:FAMILY_FOODS,list,byId,byWord,names};
+}
+function allFoodDefinitions() {
+  return foodIndex().list;
 }
 const FOOD_ART = Object.fromEntries(FOOD_DEFINITIONS.map(f => [f.name, f.art]));
 function foodDefinition(value) {
   const row = value && typeof value === 'object' ? value : {name:value};
   const name = String(row.name || '').trim(), base = name.replace(/（[^）]*）$/, '');
-  return allFoodDefinitions().find(f => f.id === row.foodId)
-    || allFoodDefinitions().find(f => [f.id,f.name,...(f.aliases || [])].includes(name))
-    || allFoodDefinitions().find(f => [f.id,f.name,...(f.aliases || [])].includes(base));
+  const index = foodIndex();
+  return index.byId.get(row.foodId) || index.byWord.get(name) || index.byWord.get(base);
 }
 function foodLabel(value) {
   const name = String(value && typeof value === 'object' ? value.name || '' : value || '').trim();
@@ -738,7 +751,7 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 /* 食材名稱：取「醬油 2大匙」「蒜頭三瓣」裡的品名 */
 const UNIT = '(?:大匙|小匙|茶匙|湯匙|匙|杯|碗|公克|克|g|kg|公斤|台斤|斤|兩|顆|個|條|片|根|支|把|瓣|塊|包|罐|盒|隻|尾|朵|粒|滴|cc|ml|毫升|公升|份|段|張|小塊|大塊)';
 const NAME_RE = new RegExp('^(.+?)(?=\\s|[0-9０-９]|[一二三四五六七八九十兩半幾數]+\\s*' + UNIT + '|少許|適量|酌量|一些|一點|$)');
-function ingName(line) { const l = stripBullet(line); const known=allFoodDefinitions().flatMap(f=>[f.name,f.id,...(f.aliases||[])]).sort((a,b)=>b.length-a.length).find(n=>l===n||l.startsWith(n+' ')||l.startsWith(n+'　'));if(known)return known;const m = l.match(NAME_RE); return (m ? m[1] : l).trim(); }
+function ingName(line) { const l = stripBullet(line); const known=foodIndex().names.find(n=>l===n||l.startsWith(n+' ')||l.startsWith(n+'　'));if(known)return known;const m = l.match(NAME_RE); return (m ? m[1] : l).trim(); }
 const isPantry = line => PANTRY.has(foodIdentity(ingName(line)));
 const CONDIMENT = /(醬|粉|油|汁|醋|酒|膏|露)$/; // 「番茄」不算有「番茄醬」
 function sameIng(h, n) {
