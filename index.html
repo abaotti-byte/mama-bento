@@ -496,7 +496,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.2';
+const VERSION = '2.17.3';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -1159,10 +1159,10 @@ function renderCats() {
   el.onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; S.cat = b.dataset.cat; S.scroll.home = 0; renderCats(); renderList(); };
 }
 function hay(r) { return [r.title, r.category, r.ingredients, recipeIngredientLines(r).join('\n'), recipeSteps(r.steps).join('\n'), r.tips].join('\n').toLowerCase(); }
-function sorted(list) { return list.slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))); }
+// Preserve the cloud sheet row order. Updating a recipe must not move its card.
 function filtered() {
   const toks = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return sorted(S.recipes.filter(r => (S.cat === '全部' || r.category === S.cat) && toks.every(t => hay(r).includes(t)) && matchesSearchFoods(r)));
+  return S.recipes.filter(r => (S.cat === '全部' || r.category === S.cat) && toks.every(t => hay(r).includes(t)) && matchesSearchFoods(r));
 }
 function cardHtml(r) {
   const meta = [r.time ? `<span class="clock">${IC.clock}${esc(r.time)}</span>` : '', needsText(r) ? '<span class="badge todo">待補內容</span>' : ''].join('');
@@ -1349,7 +1349,7 @@ const emptyRecipe = () => ({ title: '', category: '', servings: '', time: '', in
 const FOOD_CATEGORIES = [...new Set(FOOD_DEFINITIONS.map(f=>f.category)), '其他'];
 let FOOD_CATALOG = FOOD_CATEGORIES.map(category => [category, FOOD_DEFINITIONS.filter(f => f.category === category).map(f => f.name)]);
 const FOOD_GROUPS = {
-  '調味料': { '油與奶油':['油','麻油','香油','有鹽奶油'], '醬料與蜂蜜':['蜂蜜','豆瓣醬','沙茶醬','醬油','番茄醬','糖醋醬'], '鹽糖與粉類':['孜然粉','胡椒鹽','鹽巴','白糖','砂糖','冰糖','太白粉','地瓜粉','五香粉','鮮味炒手'], '調味塊與乾料':['咖哩塊','柴魚片','八角','花椒','油蔥酥'], '酒醋與水':['白醋','烏醋','白酒','米酒','水'] },
+  '調味料': { '油與奶油':['油','麻油','香油','有鹽奶油'], '醬料與蜂蜜':['蜂蜜','豆瓣醬','沙茶醬','醬油','番茄醬','糖醋醬'], '鹽糖與粉類':['孜然粉','胡椒鹽','鹽巴','白糖','砂糖','冰糖','太白粉','地瓜粉','五香粉','鮮味炒手'], '調味塊與乾料':['咖哩塊','柴魚片','八角','花椒','油蔥酥'], '酒醋與水':['白醋','烏醋','白酒','米酒','味淋','水'] },
   '蔬菜': { '葉菜':['大白菜','地瓜葉','小白菜','高麗菜','空心菜','菠菜','芹菜','莧菜','豆芽菜'], '瓜果與豆類':['茄子','青椒','小黃瓜','絲瓜','番茄','瓠瓜','四季豆','苦瓜','冬瓜','南瓜'], '根莖與其他':['綠花椰菜','白花椰菜','紅蘿蔔','白蘿蔔','洋蔥','馬鈴薯','竹筍','蘆筍','玉米'] }
 };
 let FOOD_ALIASES = Object.fromEntries(FOOD_DEFINITIONS.map(f => [f.name, [...new Set([f.id,...(f.aliases || [])])].filter(n => n !== f.name)]));
