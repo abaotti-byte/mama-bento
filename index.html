@@ -475,6 +475,16 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 .amount-dialog:has([data-mode][aria-pressed="true"]) .amount-modes{display:flex;gap:6px}.amount-dialog:has([data-mode][aria-pressed="true"]) .mode-card{flex:1;padding:8px 6px;min-width:0;font-size:15px;justify-content:center;white-space:nowrap}.amount-dialog:has([data-mode][aria-pressed="true"]) .mode-card small{display:none}
 .field.step-method{min-height:108px;line-height:1.6;font-size:17px;resize:vertical;scroll-margin-bottom:180px}.steps li{white-space:pre-wrap}
 .update-notice{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 14px;background:#fff0bb;color:#513a24;font-size:15px}.update-notice button{flex:none;min-height:44px}
+/* Compact ingredient illustrations sit above the instructions on every step surface. */
+.step-food-icons{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 6px;white-space:normal;line-height:1}
+.step-food-icon{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;flex:none}
+.step-food-icon .step-food-art{display:block;width:32px;height:32px;object-fit:contain}
+.step-food-icon .food-art-placeholder small{display:none}
+.step-food-name{font-size:12px;line-height:1.3;max-width:72px;overflow-wrap:anywhere;background:var(--rice);border-radius:8px;padding:4px 6px}
+.step-prose{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.ctext{flex:1;min-width:0}
+.cstep.done .ctext{text-decoration:none}
+.cstep.done .step-prose{text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -496,7 +506,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.3';
+const VERSION = '2.17.4';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -1243,7 +1253,7 @@ function ingRow(line) {
 }
 function renderDetail(id) {
   const r = byId(id); if (!r) return renderMissing();
-  const ings = recipeIngredientLines(r), steps = recipeSteps(r.steps), photos = r.photos || [];
+  const ings = recipeIngredientLines(r), steps = recipeStepEntries(r.steps), photos = r.photos || [];
   const back = S.lastList || '#/';
   app.innerHTML = `<div class="wrap">
     <div class="topbar">
@@ -1263,7 +1273,7 @@ function renderDetail(id) {
     <div class="facts">${r.category ? `<span class="fact">${IC.tag}${esc(r.category)}</span>` : ''}${r.servings ? `<span class="fact">${IC.bowl}${esc(r.servings)}</span>` : ''}${r.time ? `<span class="fact">${IC.clock}${esc(r.time)}</span>` : ''}</div>
     ${(ings.length || steps.length) ? `<a class="btn btn-primary btn-block" href="#/cook/${enc(r.id)}">開始做菜</a>` : ''}
     ${ings.length ? `<h2 class="sec">食材<small>${ings.length} 樣</small></h2><ul class="ings">${ings.map(ingRow).join('')}</ul>` : ''}
-    ${steps.length ? `<h2 class="sec">步驟<small>${steps.length} 步</small></h2><ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    ${steps.length ? `<h2 class="sec">步驟<small>${steps.length} 步</small></h2><ol class="steps">${steps.map(s => `<li>${stepContent(s)}</li>`).join('')}</ol>` : ''}
     ${r.tips ? `<h2 class="sec">調味與小提醒</h2><div class="tips">${nl2br(r.tips)}</div>` : ''}
     ${getRecipeDraft('draft:' + r.id, r) ? `<a class="draft-resume" href="#/edit/${enc(r.id)}">這支裝置有尚未儲存的修改<span>繼續修改 →</span></a>` : ''}
     ${needsText(r) ? `<div class="empty-panel"><p>這道菜還沒寫食材和步驟。</p><a class="btn btn-primary" href="#/edit/${enc(r.id)}">${IC.edit}補上內容</a></div>` : ''}
@@ -1289,7 +1299,7 @@ async function shareRecipe(r) {
 /* ---------- 烹飪模式 ---------- */
 function renderCook(id) {
   const r = byId(id); if (!r) { renderMissing(); return false; }
-  const ings = recipeIngredientLines(r).map(stripBullet), steps = recipeSteps(r.steps);
+  const ings = recipeIngredientLines(r).map(stripBullet), steps = recipeStepEntries(r.steps);
   const signature = JSON.stringify([r.ingredients, r.steps]);
   if (!S.cookState[id] || S.cookState[id].signature !== signature) S.cookState[id] = { ing: new Set(), done: new Set(), signature };
   const st = S.cookState[id];
@@ -1302,7 +1312,7 @@ function renderCook(id) {
     <p class="wake" id="wake"></p>
     ${r.tips ? `<details class="cook-notes" open><summary>調味與小提醒</summary><div>${nl2br(r.tips)}</div></details>` : ''}
     ${ings.length ? `<details class="cook-ings" open><summary>食材，備好一樣就點一下</summary><ul>${ings.map((l, i) => { const k = ingIcon(ingName(l)); return `<li><button class="ck ${st.ing.has(i) ? 'on' : ''}" data-ing="${i}" aria-pressed="${st.ing.has(i)}"><span class="box">${IC.check}</span>${k ? `<span class="ii" style="background:${ING[k]?.bg||'#F5F1E8'}">${ingSvg(k)}</span>` : ''}<span>${esc(l)}</span></button></li>`; }).join('')}</ul></details>` : ''}
-    ${steps.length ? `<ol class="cook-steps" id="csteps">${steps.map((s, i) => `<li class="cstep" data-step="${i}" role="button" tabindex="0"><span class="cnum">${i + 1}</span><span class="ctext">${esc(s)}</span></li>`).join('')}</ol><p class="finished" id="fin" hidden>全部完成了，開動！</p>` : '<p class="empty">這道食譜還沒有步驟。</p>'}
+    ${steps.length ? `<ol class="cook-steps" id="csteps">${steps.map((s, i) => `<li class="cstep" data-step="${i}" role="button" tabindex="0"><span class="cnum">${i + 1}</span><span class="ctext">${stepContent(s)}</span></li>`).join('')}</ol><p class="finished" id="fin" hidden>全部完成了，開動！</p>` : '<p class="empty">這道食譜還沒有步驟。</p>'}
     ${steps.length ? `<div class="cook-bar"><button class="btn btn-secondary" id="prev">上一步</button><button class="btn btn-primary" id="next">完成這一步</button></div>` : ''}
   </div>`;
   $('#restart-cook').onclick = async () => {
@@ -1628,18 +1638,36 @@ function normalizeStep(s) {
   if (typeof s === 'string') return {...blankStep(), text:s};
   return {...blankStep(), text:String(s.text || ''), action:String(s.action || ''), heat:String(s.heat || ''), duration:String(s.duration || ''), foods:Array.isArray(s.foods) ? s.foods.filter(x => typeof x === 'string') : []};
 }
-function stepSentence(s, foods, used = []) {
-  const names = s.foods.map(id => foods.find(f => f.id === id)).filter(Boolean).map(f => used.includes(f.id) ? `沿用${foodLabel(f)}` : foodLabel(f) + (f.amount ? `（${foodAmount(f)}）` : '')).join('、');
+// Ingredient references remain structured; prose contains only the cooking instructions.
+function stepSentence(s) {
   if (!s.action) {
-    const timing=[s.heat,s.duration].filter(Boolean).join('，'), text=s.text.trim();
-    const method=text ? text+(timing?`（${timing}）`:'') : timing;
-    return [names,method].filter(Boolean).join('，');
+    const timing = [s.heat,s.duration].filter(Boolean).join('，');
+    return s.text.trim() ? s.text + (timing ? `（${timing}）` : '') : timing;
   }
-  return [names, [s.heat, s.action, s.duration].filter(Boolean).join('')].filter(Boolean).join('，') + (s.text.trim() ? (names || s.heat || s.action || s.duration ? '。' : '') + s.text.trim() : '');
+  return [s.heat,s.action,s.duration].filter(Boolean).join('') + (s.text.trim() ? '。' + s.text : '');
+}
+function stepFoods(step, foods) {
+  const byId = new Map(foods.map(f => [f.id,f]));
+  return [...new Set(step.foods)].map(id => byId.get(id)).filter(Boolean);
+}
+function recipeStepEntries(value) {
+  const d = stepDocument(value);
+  if (!d) return lines(value).map(stripStepNo).map(text => ({text,foods:[]}));
+  return d.items.map(normalizeStep).map(s => ({text:stepSentence(s),foods:stepFoods(s,d.foods)}))
+    .filter(s => s.text.trim() || s.foods.length);
 }
 function recipeSteps(value) {
-  const d = stepDocument(value);
-  return d ? d.items.map(normalizeStep).map((s, i, all) => stepSentence(s, d.foods, all.slice(0,i).flatMap(t=>t.foods))).filter(Boolean) : lines(value).map(stripStepNo);
+  return recipeStepEntries(value).map(s => s.text);
+}
+function stepFoodIcons(foods) {
+  if (!foods.length) return '';
+  return `<span class="step-food-icons">${foods.map(f => {
+    const name = foodLabel(f), label = [name,foodAmount(f)].filter(Boolean).join(' '), art = ingIcon(f);
+    return `<span class="step-food-icon" role="img" aria-label="${esc(label)}" title="${esc(label)}">${art ? ingSvg(art,'step-food-art') : `<span class="step-food-name" aria-hidden="true">${esc(name)}</span>`}</span>`;
+  }).join('')}</span>`;
+}
+function stepContent(step) {
+  return stepFoodIcons(step.foods) + (step.text ? `<span class="step-prose">${esc(step.text)}</span>` : '');
 }
 function ingredientTotals(rows) {
   const grouped = new Map();
@@ -1712,7 +1740,7 @@ function syncRecipeRows(refreshMaterials = true) {
   $('#f-steps').value = JSON.stringify({mbSteps:1, items, foods});
   if (refreshMaterials) renderIngredientRows();
   else renderIngredientTotals();
-  document.querySelectorAll('[data-step-summary]').forEach(el => { el.textContent = stepSummary(+el.dataset.stepSummary); });
+  document.querySelectorAll('[data-step-summary]').forEach(el => { el.innerHTML = stepSummaryHtml(+el.dataset.stepSummary); });
   document.querySelectorAll('[data-step-timing]').forEach(el => { el.textContent = stepTimingLabel(E.stepRows[+el.dataset.stepTiming]); });
   E.saveDraft();
 }
@@ -1803,7 +1831,10 @@ function addStepFoods(index, names) {
 }
 const STEP_TIMES = ['30秒','1分鐘','3分鐘','5分鐘','10分鐘','20分鐘','30分鐘'];
 function stepSummary(index) {
-  return stepSentence(E.stepRows[index], E.ingredientRows, E.stepRows.slice(0,index).flatMap(s=>s.foods)) || '還沒填內容';
+  return stepSentence(E.stepRows[index]) || '還沒填內容';
+}
+function stepSummaryHtml(index) {
+  return stepContent({text:stepSummary(index),foods:stepFoods(E.stepRows[index],E.ingredientRows)});
 }
 function stepTimingLabel(step) {
   return [step.heat,step.duration].filter(Boolean).join(' · ') || '＋ 火候／時間';
@@ -1818,7 +1849,7 @@ function renderStepRows() {
   $('#add-step').hidden=!!E.openStep;
   root.innerHTML=E.stepRows.map((s,i)=>`<section class="step-row ${E.openStep===s?'is-open':'is-collapsed'}" aria-label="步驟 ${i+1}">
     <div class="step-heading-bar">
-    <h3 class="step-heading"><button type="button" class="step-toggle" data-toggle-step="${i}" aria-expanded="${E.openStep===s}" aria-controls="step-body-${i}" aria-label="${E.openStep===s?'收起':'展開'}步驟 ${i+1}"><span class="step-heading-line"><span>步驟 ${i+1}</span><small>${E.openStep===s?'收起 ▴':'點開修改 ▾'}</small></span><span class="step-summary" data-step-summary="${i}" ${E.openStep===s?'hidden':''}>${esc(stepSummary(i))}</span></button></h3>
+    <h3 class="step-heading"><button type="button" class="step-toggle" data-toggle-step="${i}" aria-expanded="${E.openStep===s}" aria-controls="step-body-${i}" aria-label="${E.openStep===s?'收起':'展開'}步驟 ${i+1}"><span class="step-heading-line"><span>步驟 ${i+1}</span><small>${E.openStep===s?'收起 ▴':'點開修改 ▾'}</small></span><span class="step-summary" data-step-summary="${i}" ${E.openStep===s?'hidden':''}>${stepSummaryHtml(i)}</span></button></h3>
     ${E.openStep===s?`<details class="step-menu" data-detail="menu-${i}"><summary aria-label="步驟 ${i+1} 更多操作">⋯</summary><div class="step-menu-items"><button type="button" class="row-action" data-step-up="${i}" ${!i?'disabled':''} aria-label="步驟 ${i+1} 往前移">上移</button><button type="button" class="row-action" data-step-down="${i}" ${i===E.stepRows.length-1?'disabled':''} aria-label="步驟 ${i+1} 往後移">下移</button><button type="button" class="row-action" data-remove-step="${i}" aria-label="移除步驟 ${i+1}">移除</button></div></details>`:''}
     </div><div class="step-body" id="step-body-${i}" ${E.openStep===s?'':'hidden'}>
     <div class="step-food-heading"><p class="step-label">用哪些食材？</p><button type="button" class="row-action" data-step-food="${i}">＋ 加食材</button></div><div class="chips wrapchips step-food-choices">${foods.map(r=>`<button type="button" class="chip ${s.foods.includes(r.id)?'on':''}" data-toggle-food="${i}" data-food-id="${esc(r.id)}" aria-pressed="${s.foods.includes(r.id)}">${ingSvg(ingIcon(r),'chip-art')}<span>${s.foods.includes(r.id)?'✓ ':''}${esc(foodLabel(r))}${r.amount?`<small>${esc(foodAmount(r))}</small>`:''}</span></button>`).join('')}</div>
@@ -1829,7 +1860,7 @@ function renderStepRows() {
       <p class="step-label">時間</p><div class="chips wrapchips" role="group" aria-label="步驟 ${i+1} 時間">${picks(i,'duration',s.duration,STEP_TIMES)}</div>
       <details class="custom-time" data-detail="time-${i}" ${opened.has('time-'+i)||!existingDetails.has('time-'+i)&&s.duration&&!STEP_TIMES.includes(s.duration)?'open':''}><summary>自己填時間</summary><input class="field" data-custom-time="${i}" aria-label="步驟 ${i+1} 自訂時間" placeholder="例如：8分鐘、半小時" value="${s.duration&&!STEP_TIMES.includes(s.duration)?esc(s.duration):''}"></details>
     </div></details>
-    ${s.foods.length?`<details class="step-portions step-addon" data-detail="portions-${i}" ${opened.has('portions-'+i)?'open':''}><summary>調整份量</summary><p class="hint">同一份食材會沿用，不重複加總。需要再加一次，選「另外加一份」。</p>${s.foods.map(id=>{const r=E.ingredientRows.find(r=>r.id===id);if(!r)return '';return `<div class="portion-row"><span>${esc(foodLabel(r))}${E.stepRows.slice(0,i).some(t=>t.foods.includes(id))?' · 沿用前面':''}</span><button type="button" class="row-action" data-step-amount="${E.ingredientRows.indexOf(r)}" data-amount-step="${i}" aria-label="步驟 ${i+1} ${esc(foodLabel(r))}份量">${esc(foodAmount(r)||'選份量')}</button><button type="button" class="row-action" data-extra="${i}" data-food-id="${esc(id)}">另外加一份</button></div>`;}).join('')}</details>`:''}
+    ${s.foods.length?`<details class="step-portions step-addon" data-detail="portions-${i}" ${opened.has('portions-'+i)?'open':''}><summary>調整份量</summary><p class="hint">同一份食材不重複加總。需要再加一次，選「另外加一份」。</p>${s.foods.map(id=>{const r=E.ingredientRows.find(r=>r.id===id);if(!r)return '';return `<div class="portion-row"><span>${esc(foodLabel(r))}</span><button type="button" class="row-action" data-step-amount="${E.ingredientRows.indexOf(r)}" data-amount-step="${i}" aria-label="步驟 ${i+1} ${esc(foodLabel(r))}份量">${esc(foodAmount(r)||'選份量')}</button><button type="button" class="row-action" data-extra="${i}" data-food-id="${esc(id)}">另外加一份</button></div>`;}).join('')}</details>`:''}
     </div>
     <nav class="step-navigation" aria-label="步驟 ${i+1} 切換">${i>0?`<button type="button" class="btn btn-secondary" data-step-nav="${i-1}">上一步</button>`:''}<button type="button" class="btn btn-primary" data-step-nav="${i+1}">${i===E.stepRows.length-1?'＋ 下一步':'下一步'}</button></nav>
     </div>
@@ -1863,9 +1894,9 @@ function renderStepRows() {
   };
 }
 function openRecipePreview() {
-  syncRecipeRows(); const data=collect(), root=$('#modal-root'), steps=recipeSteps(data.steps);
+  syncRecipeRows(); const data=collect(), root=$('#modal-root'), steps=recipeStepEntries(data.steps);
   const close=()=>{root.innerHTML='';root.onclick=root.oninput=root.onkeydown=null;$('#preview-recipe').focus();};
-  root.innerHTML=`<div class="overlay picker-overlay"><section class="dialog recipe-preview" role="dialog" aria-modal="true" aria-labelledby="preview-heading"><header class="picker-head"><div class="row-title"><h2 id="preview-heading">家人看到的樣子</h2><button class="row-action" id="preview-close" type="button">繼續編輯</button></div></header><div class="picker-body"><h1>${esc(data.title||'還沒填菜名')}</h1>${[data.servings,data.time,data.category].filter(Boolean).length?`<p class="hint">${[data.servings,data.time,data.category].filter(Boolean).map(esc).join(' · ')}</p>`:''}${E.photos.length?`<div class="preview-photos">${E.photos.map(p=>p.preview?`<img src="${esc(p.preview)}" alt="成品照片">`:p.id?imgTag(p.id,600,'成品照片'):'').join('')}</div>`:''}<h2>食材</h2><ul class="auto-ingredients">${ingredientTotals(activeFoods()).map(r=>`<li>${ingSvg(ingIcon(r),'editor-art')}<span>${esc(foodLabel(r))}</span><strong>${esc(foodAmount(r)||'份量未填')}</strong></li>`).join('')||'<li>還沒填食材</li>'}</ul><h2>做法</h2>${steps.length?`<ol class="preview-steps">${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="hint">還沒填步驟</p>'}${data.tips?`<h2>調味與小提醒</h2><p class="preview-tips">${esc(data.tips)}</p>`:''}</div><footer class="picker-footer"><button type="button" class="btn btn-primary btn-block" id="preview-back">繼續編輯</button></footer></section></div>`;
+  root.innerHTML=`<div class="overlay picker-overlay"><section class="dialog recipe-preview" role="dialog" aria-modal="true" aria-labelledby="preview-heading"><header class="picker-head"><div class="row-title"><h2 id="preview-heading">家人看到的樣子</h2><button class="row-action" id="preview-close" type="button">繼續編輯</button></div></header><div class="picker-body"><h1>${esc(data.title||'還沒填菜名')}</h1>${[data.servings,data.time,data.category].filter(Boolean).length?`<p class="hint">${[data.servings,data.time,data.category].filter(Boolean).map(esc).join(' · ')}</p>`:''}${E.photos.length?`<div class="preview-photos">${E.photos.map(p=>p.preview?`<img src="${esc(p.preview)}" alt="成品照片">`:p.id?imgTag(p.id,600,'成品照片'):'').join('')}</div>`:''}<h2>食材</h2><ul class="auto-ingredients">${ingredientTotals(activeFoods()).map(r=>`<li>${ingSvg(ingIcon(r),'editor-art')}<span>${esc(foodLabel(r))}</span><strong>${esc(foodAmount(r)||'份量未填')}</strong></li>`).join('')||'<li>還沒填食材</li>'}</ul><h2>做法</h2>${steps.length?`<ol class="preview-steps">${steps.map(s=>`<li>${stepContent(s)}</li>`).join('')}</ol>`:'<p class="hint">還沒填步驟</p>'}${data.tips?`<h2>調味與小提醒</h2><p class="preview-tips">${esc(data.tips)}</p>`:''}</div><footer class="picker-footer"><button type="button" class="btn btn-primary btn-block" id="preview-back">繼續編輯</button></footer></section></div>`;
   root.onclick=e=>{const b=e.target.closest('button');if(b&&(b.id==='preview-close'||b.id==='preview-back'))close();};
   root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const first=$('#preview-close'),last=$('#preview-back');if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
   scanPrivatePhotos(); $('#preview-close').focus();
