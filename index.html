@@ -448,10 +448,14 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 /* Keep the main step editor to ingredients and an action; details are optional. */
 .step-heading-bar{display:flex;align-items:flex-start;gap:8px}.step-heading-bar .step-heading{flex:1;min-width:0}
-.step-menu{position:relative;flex:none}.step-menu>summary{list-style:none;width:44px;height:48px;display:grid;place-items:center;font-size:24px;cursor:pointer;border-radius:10px;color:var(--muted)}
-.step-menu>summary::-webkit-details-marker{display:none}.step-menu[open]>summary{background:#fff}
-.step-menu-items{position:absolute;right:0;top:48px;z-index:3;min-width:130px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 5px 18px #3e2c1f18}
-.step-menu-items .row-action{display:block;width:100%;text-align:left;text-decoration:none;padding:10px 14px;min-height:44px}.step-menu-items .row-action:disabled{opacity:.35}
+ .step-manage{flex:none;min-width:80px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--soy);font:inherit;font-size:14px;padding:6px 9px;cursor:pointer}
+.step-summary-button{width:100%;border:0;border-left:3px solid var(--yolk);background:transparent;color:inherit;text-align:left;cursor:pointer;min-height:44px;font-family:inherit}
+.step-actions-dialog{max-height:85dvh;overflow:auto;overscroll-behavior:contain}
+.step-actions-dialog h2{margin:0;font-size:21px}.step-actions-context{font-size:15px;color:var(--muted);line-height:1.5;margin:8px 0 16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.step-actions-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.step-actions-dialog .btn{min-height:48px;padding:10px 8px;font-size:16px;white-space:normal}
+.step-move-to{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin:10px 0 16px;font-size:15px}.step-move-to select.field{appearance:auto}.step-move-to .field{min-width:0;max-width:100%;min-height:48px;padding:8px;font-size:16px}
+.step-delete{margin:14px 0 8px;width:100%;border:1px solid var(--line);background:#fff;color:var(--tomato);border-radius:12px;font:inherit;min-height:48px;cursor:pointer}.step-actions-dialog .btn:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){.step-actions-overlay{align-items:end;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.step-actions-dialog{max-width:100%;padding:18px 16px 14px;border-radius:20px}}
 .step-body>.step-label{margin:12px 0 6px;font-size:17px}.action-main>.chip{background:#fff;border:1px solid var(--line);padding:0 14px}.action-main>.chip.on{background:var(--yolk);border-color:var(--yolk)}
 .action-main>.more-actions{margin:0;flex:none}.action-main>.more-actions[open]{flex-basis:100%}.action-main>.more-actions>summary{padding:10px 8px;list-style:none;font-size:14px}.action-main>.more-actions>summary:after{content:' ▾'}.action-main>.more-actions[open]>summary:after{content:' ▴'}
 .step-addons{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
@@ -506,7 +510,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.4';
+const VERSION = '2.17.5';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -1730,7 +1734,7 @@ function initRecipeRows(f, draft) {
   E.openStep = E.stepRows[draft ? E.stepRows.length-1 : 0];
   renderIngredientRows(); renderStepRows();
   $('#add-ingredient').onclick = () => openIngredientPicker('recipe');
-  $('#add-step').onclick = () => { const step=blankStep(); E.stepRows.push(step); E.openStep=step; renderStepRows(); syncRecipeRows(); focusStepEditor(E.stepRows.length-1); };
+  $('#add-step').onclick = appendRecipeStep;
   if (legacyTips) syncRecipeRows();
 }
 function syncRecipeRows(refreshMaterials = true) {
@@ -1842,6 +1846,105 @@ function stepTimingLabel(step) {
 function stepDescription(step) {
   return [step.action.trim(),step.text].filter(Boolean).join('。');
 }
+// Work with the step objects themselves so reordering never rewrites their contents or food IDs.
+function stepHasContent(step) {
+  return step.foods.length > 0 || [step.text,step.action,step.heat,step.duration].some(v => v.trim());
+}
+function stepAnchorTop(step) {
+  return $(`[data-toggle-step="${E.stepRows.indexOf(step)}"]`)?.getBoundingClientRect?.().top;
+}
+function finishStepChange(step, top) {
+  renderStepRows(); syncRecipeRows();
+  const i=E.stepRows.indexOf(step), target=i<0?$('#add-step'):$(`[data-toggle-step="${i}"]`);
+  const rect=target?.getBoundingClientRect?.();
+  if(top!==undefined && rect) window.scrollBy?.(0,rect.top-top);
+  else target?.scrollIntoView?.({block:'nearest',behavior:'instant'});
+  target?.focus({preventScroll:true});
+}
+function appendRecipeStep() {
+  const last=E.stepRows[E.stepRows.length-1];
+  if(last && !stepHasContent(last)) {
+    E.openStep=last; renderStepRows(); focusStepEditor(E.stepRows.length-1);
+    toast('先寫這一步，再新增下一步。'); return;
+  }
+  const step=blankStep(); E.stepRows.push(step); E.openStep=step;
+  renderStepRows(); syncRecipeRows(); focusStepEditor(E.stepRows.length-1);
+}
+function moveRecipeStep(step, target) {
+  const from=E.stepRows.indexOf(step);
+  if(from<0 || !Number.isInteger(target) || target<0 || target>=E.stepRows.length || target===from)return;
+  const top=stepAnchorTop(step);
+  E.stepRows.splice(from,1); E.stepRows.splice(target,0,step);
+  finishStepChange(step,top);
+}
+function insertRecipeStep(step, after) {
+  const i=E.stepRows.indexOf(step); if(i<0)return;
+  const top=stepAnchorTop(step), added=blankStep();
+  E.stepRows.splice(i+(after?1:0),0,added); E.openStep=added;
+  finishStepChange(added,top);
+}
+function removeRecipeStep(step) {
+  const ed=E, i=ed.stepRows.indexOf(step); if(i<0)return;
+  const top=stepAnchorTop(step), before=ed.stepRows[i-1], after=ed.stepRows[i+1];
+  ed.stepRows.splice(i,1);
+  const neighbour=after||before||null;
+  if(ed.openStep===step)ed.openStep=neighbour;
+  finishStepChange(neighbour,top);
+  toast('已刪除步驟。',{label:'復原',fn:()=>{
+    if(E!==ed || S.view!=='edit' || ed.saved || ed.stepRows.includes(step))return;
+    const next=ed.stepRows.indexOf(after), prev=ed.stepRows.indexOf(before);
+    const at=next>=0?next:prev>=0?prev+1:Math.min(i,ed.stepRows.length);
+    // Respect an ingredient deliberately removed from the whole recipe after this deletion.
+    step.foods=step.foods.filter(id=>ed.ingredientRows.some(f=>f.id===id));
+    ed.stepRows.splice(at,0,step); ed.openStep=step;
+    finishStepChange(step,top);
+  }});
+}
+function openStepActions(index) {
+  const ed=E, step=ed?.stepRows[index]; if(!step)return;
+  const root=$('#modal-root'); root.oninput=null; let confirming=false;
+  const close=(restore=true)=>{
+    root.innerHTML=''; root.onclick=root.onkeydown=root.onchange=root.oninput=null;
+    if(restore && E===ed)$(`[data-step-actions="${ed.stepRows.indexOf(step)}"]`)?.focus({preventScroll:true});
+  };
+  const paint=()=>{
+    const i=ed.stepRows.indexOf(step), count=ed.stepRows.length;
+    root.innerHTML=`<div class="overlay step-actions-overlay"><section class="dialog step-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="step-actions-title">
+      <h2 id="step-actions-title">${confirming?'刪除':'調整'}步驟 ${i+1}${confirming?'？':''}</h2>
+      <p class="step-actions-context">${esc(stepSentence(step)||'這一步還沒寫做法')}</p>
+      ${confirming?`<p class="hint">只刪除這一步，其他步驟會保留。</p><div class="step-actions-pair"><button type="button" class="btn btn-secondary" data-step-op="close">取消</button><button type="button" class="btn btn-danger" data-step-op="confirm-delete">刪除這一步</button></div>`:`
+      ${count>1?`<div class="step-actions-pair"><button type="button" class="btn btn-secondary" data-step-op="up" ${i===0?'disabled':''}>↑ 上移一步</button><button type="button" class="btn btn-secondary" data-step-op="down" ${i===count-1?'disabled':''}>↓ 下移一步</button></div>`:''}
+      ${count>3?`<div class="step-move-to"><label for="step-target">移到</label><select class="field" id="step-target">${ed.stepRows.map((s,n)=>`<option value="${n}" ${n===i?'selected':''}>第 ${n+1} 步</option>`).join('')}</select><button type="button" class="btn btn-secondary" data-step-op="move" disabled>移動</button></div>`:''}
+      <div class="step-actions-pair"><button type="button" class="btn btn-secondary" data-step-op="before">在前面插入</button><button type="button" class="btn btn-secondary" data-step-op="after">在後面插入</button></div>
+      <button type="button" class="step-delete" data-step-op="delete">刪除這一步</button>
+      <button type="button" class="btn btn-secondary btn-block" data-step-op="close">取消</button>`}
+    </section></div>`;
+    $('[data-step-op="close"]',root)?.focus({preventScroll:true});
+  };
+  root.onclick=e=>{
+    if(E!==ed || !ed.stepRows.includes(step)){close(false);return;}
+    if(e.target.classList?.contains('step-actions-overlay')){close();return;}
+    const b=e.target.closest('[data-step-op]');if(!b || b.disabled)return;
+    const op=b.dataset.stepOp, i=ed.stepRows.indexOf(step);
+    if(op==='close'){close();return;}
+    if(op==='delete' && stepHasContent(step)){confirming=true;paint();return;}
+    const target=op==='move'?Number($('#step-target').value):op==='up'?i-1:i+1;
+    close(false);
+    if(op==='before'||op==='after')insertRecipeStep(step,op==='after');
+    else if(op==='delete'||op==='confirm-delete')removeRecipeStep(step);
+    else if(['up','down','move'].includes(op))moveRecipeStep(step,target);
+  };
+  root.onchange=e=>{if(e.target.id==='step-target')$('[data-step-op="move"]',root).disabled=Number(e.target.value)===ed.stepRows.indexOf(step);};
+  root.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();close();}
+    if(e.key==='Tab'){
+      const controls=[...root.querySelectorAll('button:not(:disabled),select')], first=controls[0], last=controls[controls.length-1];
+      if(e.shiftKey && document.activeElement===first){e.preventDefault();last?.focus();}
+      else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first?.focus();}
+    }
+  };
+  paint();
+}
 function renderStepRows() {
   const root=$('#step-rows'), existingDetails=new Set([...document.querySelectorAll('#step-rows details')].map(d=>d.dataset.detail)), opened=new Set([...document.querySelectorAll('#step-rows details[open]')].map(d=>d.dataset.detail));
   const picks=(i,key,value,options)=>options.map(v=>`<button type="button" class="chip ${value===v?'on':''}" data-step-choice="${i}" data-choice="${key}" data-value="${esc(v)}" aria-pressed="${value===v}">${esc(v)}</button>`).join('');
@@ -1849,9 +1952,9 @@ function renderStepRows() {
   $('#add-step').hidden=!!E.openStep;
   root.innerHTML=E.stepRows.map((s,i)=>`<section class="step-row ${E.openStep===s?'is-open':'is-collapsed'}" aria-label="步驟 ${i+1}">
     <div class="step-heading-bar">
-    <h3 class="step-heading"><button type="button" class="step-toggle" data-toggle-step="${i}" aria-expanded="${E.openStep===s}" aria-controls="step-body-${i}" aria-label="${E.openStep===s?'收起':'展開'}步驟 ${i+1}"><span class="step-heading-line"><span>步驟 ${i+1}</span><small>${E.openStep===s?'收起 ▴':'點開修改 ▾'}</small></span><span class="step-summary" data-step-summary="${i}" ${E.openStep===s?'hidden':''}>${stepSummaryHtml(i)}</span></button></h3>
-    ${E.openStep===s?`<details class="step-menu" data-detail="menu-${i}"><summary aria-label="步驟 ${i+1} 更多操作">⋯</summary><div class="step-menu-items"><button type="button" class="row-action" data-step-up="${i}" ${!i?'disabled':''} aria-label="步驟 ${i+1} 往前移">上移</button><button type="button" class="row-action" data-step-down="${i}" ${i===E.stepRows.length-1?'disabled':''} aria-label="步驟 ${i+1} 往後移">下移</button><button type="button" class="row-action" data-remove-step="${i}" aria-label="移除步驟 ${i+1}">移除</button></div></details>`:''}
-    </div><div class="step-body" id="step-body-${i}" ${E.openStep===s?'':'hidden'}>
+    <h3 class="step-heading"><button type="button" class="step-toggle" data-toggle-step="${i}" aria-expanded="${E.openStep===s}" aria-controls="step-body-${i}" aria-label="${E.openStep===s?'收起':'展開'}步驟 ${i+1}"><span class="step-heading-line"><span>步驟 ${i+1}</span><small>${E.openStep===s?'收起 ▴':'點開修改 ▾'}</small></span></button></h3>
+    <button type="button" class="step-manage" data-step-actions="${i}" aria-haspopup="dialog" aria-label="調整步驟 ${i+1}">調整步驟</button>
+    </div><button type="button" class="step-summary step-summary-button" data-toggle-step="${i}" data-step-summary="${i}" aria-label="展開步驟 ${i+1} 修改內容" ${E.openStep===s?'hidden':''}>${stepSummaryHtml(i)}</button><div class="step-body" id="step-body-${i}" ${E.openStep===s?'':'hidden'}>
     <div class="step-food-heading"><p class="step-label">用哪些食材？</p><button type="button" class="row-action" data-step-food="${i}">＋ 加食材</button></div><div class="chips wrapchips step-food-choices">${foods.map(r=>`<button type="button" class="chip ${s.foods.includes(r.id)?'on':''}" data-toggle-food="${i}" data-food-id="${esc(r.id)}" aria-pressed="${s.foods.includes(r.id)}">${ingSvg(ingIcon(r),'chip-art')}<span>${s.foods.includes(r.id)?'✓ ':''}${esc(foodLabel(r))}${r.amount?`<small>${esc(foodAmount(r))}</small>`:''}</span></button>`).join('')}</div>
     <label class="step-label" for="step-${i}">怎麼做？</label><textarea class="field step-method" rows="3" id="step-${i}" data-step-text="${i}" aria-label="步驟 ${i+1} 做法" placeholder="例如：把蛋打散，加入水拌勻，再蒸到中心凝固。">${esc(stepDescription(s))}</textarea>
     <div class="step-addons">
@@ -1862,7 +1965,7 @@ function renderStepRows() {
     </div></details>
     ${s.foods.length?`<details class="step-portions step-addon" data-detail="portions-${i}" ${opened.has('portions-'+i)?'open':''}><summary>調整份量</summary><p class="hint">同一份食材不重複加總。需要再加一次，選「另外加一份」。</p>${s.foods.map(id=>{const r=E.ingredientRows.find(r=>r.id===id);if(!r)return '';return `<div class="portion-row"><span>${esc(foodLabel(r))}</span><button type="button" class="row-action" data-step-amount="${E.ingredientRows.indexOf(r)}" data-amount-step="${i}" aria-label="步驟 ${i+1} ${esc(foodLabel(r))}份量">${esc(foodAmount(r)||'選份量')}</button><button type="button" class="row-action" data-extra="${i}" data-food-id="${esc(id)}">另外加一份</button></div>`;}).join('')}</details>`:''}
     </div>
-    <nav class="step-navigation" aria-label="步驟 ${i+1} 切換">${i>0?`<button type="button" class="btn btn-secondary" data-step-nav="${i-1}">上一步</button>`:''}<button type="button" class="btn btn-primary" data-step-nav="${i+1}">${i===E.stepRows.length-1?'＋ 下一步':'下一步'}</button></nav>
+    <nav class="step-navigation" aria-label="步驟 ${i+1} 切換">${i>0?`<button type="button" class="btn btn-secondary" data-step-nav="${i-1}">上一步</button>`:''}<button type="button" class="btn btn-primary" data-step-nav="${i+1}">${i===E.stepRows.length-1?'＋ 新增一步':'下一步'}</button></nav>
     </div>
   </section>`).join('');
   root.oninput=e=>{
@@ -1876,17 +1979,13 @@ function renderStepRows() {
   root.onclick=e=>{
     const b=e.target.closest('button'); if(!b)return;
     if(b.dataset.toggleStep!==undefined) { const i=+b.dataset.toggleStep; E.openStep=E.openStep===E.stepRows[i]?null:E.stepRows[i]; renderStepRows(); if(E.openStep)focusStepEditor(i);else $(`[data-toggle-step="${i}"]`).focus({preventScroll:true}); return; }
+    if(b.dataset.stepActions!==undefined) { openStepActions(+b.dataset.stepActions); return; }
     if(b.dataset.stepNav!==undefined) { const i=+b.dataset.stepNav; if(i===E.stepRows.length)$('#add-step').onclick();else if(E.stepRows[i]){E.openStep=E.stepRows[i];renderStepRows();focusStepEditor(i);} return; }
     if(b.dataset.stepFood!==undefined) { openIngredientPicker(+b.dataset.stepFood); return; }
     if(b.dataset.stepAmount!==undefined) { openAmountPicker(+b.dataset.stepAmount,+b.dataset.amountStep); return; }
     if(b.dataset.toggleFood!==undefined) toggleStepFood(+b.dataset.toggleFood,b.dataset.foodId);
     else if(b.dataset.stepChoice!==undefined) { const s=E.stepRows[+b.dataset.stepChoice], key=b.dataset.choice; s[key]=s[key]===b.dataset.value?'':b.dataset.value; }
     else if(b.dataset.extra!==undefined) { const r=E.ingredientRows.find(r=>r.id===b.dataset.foodId); const added=linkFood({id:newId(),foodId:r.foodId,name:r.name,amount:'',legacy:false}); E.ingredientRows.push(added); E.stepRows[+b.dataset.extra].foods.push(added.id); renderStepRows(); syncRecipeRows(); openAmountPicker(E.ingredientRows.length-1,+b.dataset.extra); return; }
-    else if(b.dataset.removeStep!==undefined) {
-      const i=+b.dataset.removeStep, ed=E, removed=E.stepRows.splice(i,1)[0];
-      if(E.openStep===removed) E.openStep=E.stepRows[Math.min(i,E.stepRows.length-1)] || null;
-      renderStepRows(); syncRecipeRows(); toast('已移除步驟。',{label:'復原',fn:()=>{if(E!==ed||S.view!=='edit')return; E.stepRows.splice(i,0,removed); E.openStep=removed; renderStepRows(); syncRecipeRows();}}); $('#add-step').focus(); return;
-    } else if(b.dataset.stepUp!==undefined||b.dataset.stepDown!==undefined) { const up=b.dataset.stepUp!==undefined, i=+(up?b.dataset.stepUp:b.dataset.stepDown), j=i+(up?-1:1); if(j<0||j>=E.stepRows.length)return; [E.stepRows[i],E.stepRows[j]]=[E.stepRows[j],E.stepRows[i]]; renderStepRows(); syncRecipeRows(); focusStepEditor(j); return; }
     else return;
     const selector=b.dataset.toggleFood!==undefined?`[data-toggle-food="${b.dataset.toggleFood}"][data-food-id="${b.dataset.foodId}"]`:`[data-step-choice="${b.dataset.stepChoice}"][data-choice="${b.dataset.choice}"][data-value="${b.dataset.value}"]`;
     const restorePosition=editorReturn(`[data-toggle-step="${E.stepRows.indexOf(E.openStep)}"]`,selector);
@@ -2034,7 +2133,7 @@ function renderEditor(id) {
     <h2 class="fl">怎麼做？</h2>
     <p class="hint">選好這一步的食材，再寫怎麼做。</p>
     <div id="step-rows"></div>
-    <button class="btn btn-secondary btn-block" id="add-step" type="button">＋ 下一步</button>
+    <button class="btn btn-secondary btn-block" id="add-step" type="button">＋ 新增一步</button>
     <textarea id="f-steps" hidden></textarea>
     <p class="voice">做法也可以按手機鍵盤的麥克風，用說的輸入。</p>
     <details class="extras" ${f.photos.length ? 'open' : ''}>
