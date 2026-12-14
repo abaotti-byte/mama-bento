@@ -489,6 +489,44 @@ body.cooking #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 .ctext{flex:1;min-width:0}
 .cstep.done .ctext{text-decoration:none}
 .cstep.done .step-prose{text-decoration:line-through}
+/* Suggestions have their own section. Only the original portions go into the checklist. */
+.also-editor{scroll-margin:calc(68px + env(safe-area-inset-top)) 0 calc(122px + env(safe-area-inset-bottom))}
+.also-editor summary>span{min-width:0}
+#also-summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.also-edit-body{padding-top:12px}
+.also-edit-body label{display:block;font-size:16px;margin:12px 0 5px}
+textarea.field#also-note{min-height:82px;font-size:16px;line-height:1.6;padding:10px 12px;display:block;resize:vertical}
+.also-edit-body .btn{background:var(--bg);min-height:46px;font-size:16px;padding:8px 10px}
+.also-panel{background:var(--yolk-soft);margin:16px 0 8px;border-radius:16px;padding:14px 16px;min-width:0}
+.also-panel h2,.recipe-preview .also-panel h2{margin:0;font-size:18px;line-height:1.4}
+.also-panel p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.6}
+.cook .also-panel p{font-size:calc(18px * var(--cz))}
+.also-tags{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.also-editor .also-tags:not(:empty){margin:0 0 10px}.also-panel .also-tags{margin-top:8px}
+.also-tag{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;line-height:1.4;border:0;background:var(--bg);border-radius:16px;padding:4px 10px;overflow-wrap:anywhere;font-size:16px}
+button.also-tag{background:var(--yolk-soft);min-height:44px;text-align:left}.also-tag>span:first-of-type{min-width:0}
+.also-tag .mini,.also-reason .mini{width:24px;height:24px;object-fit:contain;flex:none}
+.also-tag span[aria-hidden]{font-size:20px;color:var(--muted);line-height:1}
+.also-back{grid-column:1/-1;text-align:left;text-decoration:none;color:var(--soy)}
+.search-section{margin:22px 0 10px;font-size:20px}
+.also-reason,.also-excerpt{margin:6px 0 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.also-reason{display:flex;gap:5px;align-items:center;padding:4px 7px;border-radius:10px;background:var(--yolk-soft)}
+.also-reason span{min-width:0}.also-excerpt{color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+
+.also-reason + .also-excerpt{-webkit-line-clamp:2}
+.also-jumps{display:flex;gap:4px 8px;flex-wrap:wrap;margin:-4px 0 12px}
+.also-jump{border:0;background:var(--yolk-soft);border-radius:14px;padding:6px 12px;min-height:44px;font-size:15px}
+.search-section{scroll-margin-top:62px}
+.also-link{display:flex;gap:12px;align-items:center;text-decoration:none;border-top:1px solid var(--line);padding:12px 0;min-height:84px}
+.also-link>.tile{width:72px;flex:none;border-radius:14px}
+.also-link .quiet-cover>span:not(.food-art),.also-link .nophoto span{display:none}
+.also-link .tile .food-art{max-height:100%;max-width:100%}
+.also-match{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start}
+.also-link>span[aria-hidden]{font-size:24px;color:var(--muted);padding:0 3px}
+.also-title{font-size:18px;overflow-wrap:anywhere;line-height:1.4}
+.also-reason,.also-excerpt{max-width:100%}.food-star[hidden]{display:none}
+
 </style>
 </head>
 <body>
@@ -510,7 +548,7 @@ const CONFIG = {
 };
 /* ==================================== */
 
-const VERSION = '2.17.5';
+const VERSION = '2.18.0';
 const CLIENT_SCHEMA = 2;
 const DEMO = false;
 const DEMO_PW = '';
@@ -1126,7 +1164,7 @@ function renderHome() {
     <div id="home-draft"></div>
     ${DEMO ? `<div class="notice yolk"><p>示範模式：資料只存在這台裝置。</p></div>` : ''}
     ${a2hsTip()}
-    <input class="search" id="q" type="search" placeholder="搜尋菜名或食材" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search" aria-label="搜尋食譜">
+    <input class="search" id="q" type="search" placeholder="搜尋菜名、食材或備註" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search" aria-label="搜尋食譜">
     <button class="btn btn-secondary btn-block" id="choose-search-foods" type="button" style="margin-top:10px">點選食材找食譜</button><div id="search-foods" class="chips wrapchips" aria-label="食材篩選"></div>
     <div id="today"></div>
     <div class="chips" id="cats" aria-label="分類"></div>
@@ -1145,17 +1183,71 @@ function renderHomeDraft() {
 }
 function renderSearchFoods() {
   const el = $('#search-foods'); if (!el) return;
-  el.innerHTML = S.searchFoods.map(n => `<button class="chip on" data-search-food="${esc(n)}" aria-label="取消篩選${esc(n)}">${chipIcon(n)}${esc(n)} ×</button>`).join('') + (S.searchFoods.length ? '<button class="chip" id="clear-search-foods">清除食材篩選</button><span class="hint">同時包含所選食材</span>' : '');
+  el.innerHTML = S.searchFoods.map(n => `<button class="chip on" data-search-food="${esc(n)}" aria-label="取消篩選${esc(n)}">${chipIcon(n)}${esc(n)} ×</button>`).join('') + (S.searchFoods.length ? '<button class="chip" id="clear-search-foods">清除食材篩選</button><span class="hint">也會找可套用的做法</span>' : '');
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     S.searchFoods = b.id === 'clear-search-foods' ? [] : S.searchFoods.filter(n => n !== b.dataset.searchFood);
     S.scroll.home = 0; renderSearchFoods(); renderList(); renderToday();
   };
 }
-function matchesSearchFoods(r) {
-  const names = recipeIngredientLines(r).map(ingName).map(canonicalFood);
-  return S.searchFoods.every(n => names.includes(canonicalFood(n)));
+// A match can be an original recipe, one alternative, or a mention in a note.
+// Never combine two alternatives as if the recipe used both of them together.
+function searchTextForFood(f) {
+  const def=foodDefinition(f);
+  return [foodLabel(f), f.name, def?.name, ...(def?.aliases||[]).filter(n=>!def?.variants?.includes(n))].filter(Boolean).join('\n').toLowerCase();
 }
+function searchMatch(r, tokens, picked) {
+  const base=tokens.length?hay(r):'';
+  const names=picked.length?new Set(recipeIngredientLines(r).map(ingName).map(canonicalFood)):null;
+  const missing=picked.filter(n=>!names.has(n));
+  const words=tokens.filter(t=>!base.includes(t));
+  if(!missing.length && !words.length)return {r,kind:'direct'};
+  if(missing.length>1)return null;
+  const {foods,note}=alsoData(stepDocument(r.steps));
+  const lower=note.toLowerCase();
+  const matching=foods.filter(f=>{
+    if(missing.length && canonicalFood(f)!==missing[0])return false;
+    const label=searchTextForFood(f);
+    return (!words.length || words.some(t=>label.includes(t)) || missing.length) &&
+      words.every(t=>label.includes(t)||lower.includes(t));
+  });
+  if(matching.length)return {r,kind:'also',foods:matching,excerpt:note.trim()};
+  // Handwriting may say "不適合" too. Show an excerpt without guessing approval.
+  if(!lower.trim() || !words.every(t=>lower.includes(t)))return null;
+  const mention=missing.length?[missing[0],...(foodDefinition(missing[0])?.aliases||[])].find(n=>lower.includes(n.toLowerCase())):words[0];
+  if(!mention)return null;
+  const at=lower.indexOf(mention.toLowerCase()), start=Math.max(0,at-6), end=at+mention.length+16;
+  return {r,kind:'note',excerpt:(start?'…':'')+note.slice(start,end).trim()+(end<note.length?'…':'')};
+}
+function searchGroups() {
+  const groups={direct:[],also:[],note:[]};
+  const tokens=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const picked=[...new Set(S.searchFoods.map(canonicalFood))];
+  for(const r of S.recipes) {
+    if(S.cat!=='全部' && r.category!==S.cat)continue;
+    const match=searchMatch(r,tokens,picked);
+    if(match)groups[match.kind].push(match);
+  }
+  return groups;
+}
+function matchesSearchFoods(r) {
+  return !!searchMatch(r,[],[...new Set(S.searchFoods.map(canonicalFood))]);
+}
+function filtered() {
+  return Object.values(searchGroups()).flat().map(m=>m.r);
+}
+function searchCards(matches, title='', id='') {
+  if(!matches.length)return '';
+  if(!title)return `<div class="grid">${matches.map(m=>cardHtml(m.r)).join('')}</div>`;
+  const rows=matches.map(m=>{
+    const excerpt=m.excerpt?`<span class="also-excerpt">${esc(m.excerpt)}</span>`:'';
+    const info=m.kind==='also'?`<span class="also-reason">${chipIcon(m.foods[0])}<span>也可用${esc(m.foods.map(foodLabel).join('、'))}</span></span>`:
+      '';
+    return `<a class="also-link" href="#/r/${enc(m.r.id)}">${tileHtml(m.r,180,'')}<span class="also-match"><span class="also-title">${esc(m.r.title)}</span>${info}${excerpt}</span><span aria-hidden="true">›</span></a>`;
+  }).join('');
+  return `<section class="also-section"><h2 tabindex="-1" class="search-section" id="${id}">${title}</h2>${rows}</section>`;
+}
+
 function renderToday() {
   const el = $('#today'); if (!el) return;
   const n = S.recipes.length;
@@ -1173,11 +1265,7 @@ function renderCats() {
   el.onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; S.cat = b.dataset.cat; S.scroll.home = 0; renderCats(); renderList(); };
 }
 function hay(r) { return [r.title, r.category, r.ingredients, recipeIngredientLines(r).join('\n'), recipeSteps(r.steps).join('\n'), r.tips].join('\n').toLowerCase(); }
-// Preserve the cloud sheet row order. Updating a recipe must not move its card.
-function filtered() {
-  const toks = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return S.recipes.filter(r => (S.cat === '全部' || r.category === S.cat) && toks.every(t => hay(r).includes(t)) && matchesSearchFoods(r));
-}
+// Keep cloud row order within each search group.
 function cardHtml(r) {
   const meta = [r.time ? `<span class="clock">${IC.clock}${esc(r.time)}</span>` : '', needsText(r) ? '<span class="badge todo">待補內容</span>' : ''].join('');
   return `<a class="card" href="#/r/${enc(r.id)}">
@@ -1193,8 +1281,8 @@ function renderList() {
     el.innerHTML = '<div class="empty"><p class="big">還沒有食譜</p><p>按下面的「寫食譜」記下第一道菜。</p></div>';
     return;
   }
-  const list = filtered();
-  if (!list.length) {
+  const {direct,also,note}=searchGroups();
+  if (!direct.length && !also.length && !note.length) {
     el.innerHTML = S.searchFoods.length
       ? '<div class="empty"><p class="big">沒有符合的食譜</p><p>試著取消一樣食材，或清除搜尋文字、切回全部分類。</p></div>'
       : S.q.trim()
@@ -1202,7 +1290,15 @@ function renderList() {
       : '<div class="empty"><p>這個分類還沒有食譜。</p></div>';
     return;
   }
-  el.innerHTML = `<div class="grid">${list.map(cardHtml).join('')}</div>`;
+  const jump=(count,id,label)=>count?`<button type="button" class="also-jump" data-jump="${id}">${label} ${count} 道 ↓</button>`:'';
+  const links=(direct.length>2?jump(also.length,'also-results','也能這樣煮'):'')+
+    (direct.length>2 || also.length>2?jump(note.length,'note-results','備註提到'):'');
+  el.innerHTML=(links?`<div class="also-jumps">${links}</div>`:'')+searchCards(direct)+searchCards(also,'也能這樣煮','also-results')+searchCards(note,'備註裡提到','note-results');
+  el.onclick=e=>{
+    const b=e.target.closest('[data-jump]'); if(!b)return;
+    const heading=document.getElementById(b.dataset.jump);
+    heading?.focus({preventScroll:true}); heading?.scrollIntoView({block:'start'});
+  };
 }
 
 /* ---------- 收藏 ---------- */
@@ -1215,7 +1311,7 @@ function renderFavList() {
   if (renderRecipeLoadState(el)) return;
   const list = S.favs.map(byId).filter(Boolean);
   el.innerHTML = list.length
-    ? `<div class="grid">${list.map(cardHtml).join('')}</div>`
+    ? `<div class="grid">${list.map(r=>cardHtml(r)).join('')}</div>`
     : `<div class="empty"><p class="big">還沒有收藏</p><p>打開一道食譜，按右上角的星星，就會出現在這裡。</p></div>`;
 }
 
@@ -1279,6 +1375,7 @@ function renderDetail(id) {
     ${ings.length ? `<h2 class="sec">食材<small>${ings.length} 樣</small></h2><ul class="ings">${ings.map(ingRow).join('')}</ul>` : ''}
     ${steps.length ? `<h2 class="sec">步驟<small>${steps.length} 步</small></h2><ol class="steps">${steps.map(s => `<li>${stepContent(s)}</li>`).join('')}</ol>` : ''}
     ${r.tips ? `<h2 class="sec">調味與小提醒</h2><div class="tips">${nl2br(r.tips)}</div>` : ''}
+    ${alsoPanel(r.steps)}
     ${getRecipeDraft('draft:' + r.id, r) ? `<a class="draft-resume" href="#/edit/${enc(r.id)}">這支裝置有尚未儲存的修改<span>繼續修改 →</span></a>` : ''}
     ${needsText(r) ? `<div class="empty-panel"><p>這道菜還沒寫食材和步驟。</p><a class="btn btn-primary" href="#/edit/${enc(r.id)}">${IC.edit}補上內容</a></div>` : ''}
     ${r.updatedAt ? `<p class="updated">最後更新 ${fmtDate(r.updatedAt)}</p>` : ''}
@@ -1317,6 +1414,7 @@ function renderCook(id) {
     ${r.tips ? `<details class="cook-notes" open><summary>調味與小提醒</summary><div>${nl2br(r.tips)}</div></details>` : ''}
     ${ings.length ? `<details class="cook-ings" open><summary>食材，備好一樣就點一下</summary><ul>${ings.map((l, i) => { const k = ingIcon(ingName(l)); return `<li><button class="ck ${st.ing.has(i) ? 'on' : ''}" data-ing="${i}" aria-pressed="${st.ing.has(i)}"><span class="box">${IC.check}</span>${k ? `<span class="ii" style="background:${ING[k]?.bg||'#F5F1E8'}">${ingSvg(k)}</span>` : ''}<span>${esc(l)}</span></button></li>`; }).join('')}</ul></details>` : ''}
     ${steps.length ? `<ol class="cook-steps" id="csteps">${steps.map((s, i) => `<li class="cstep" data-step="${i}" role="button" tabindex="0"><span class="cnum">${i + 1}</span><span class="ctext">${stepContent(s)}</span></li>`).join('')}</ol><p class="finished" id="fin" hidden>全部完成了，開動！</p>` : '<p class="empty">這道食譜還沒有步驟。</p>'}
+    ${alsoPanel(r.steps)}
     ${steps.length ? `<div class="cook-bar"><button class="btn btn-secondary" id="prev">上一步</button><button class="btn btn-primary" id="next">完成這一步</button></div>` : ''}
   </div>`;
   $('#restart-cook').onclick = async () => {
@@ -1530,12 +1628,12 @@ function focusStepEditor(index) {
 }
 function openIngredientPicker(target = 'recipe') {
   const stepIndex = typeof target === 'number' ? target : null;
-  const fridge = target === 'fridge', search = target === 'search';
+  const fridge = target === 'fridge', search = target === 'search', also = target === 'also';
   const root = $('#modal-root'), ed = E;
-  const opener=search?'#choose-search-foods':fridge?'#choose-have':stepIndex!==null?`[data-step-food="${stepIndex}"]`:'#add-ingredient';
+  const opener=also?'#add-also':search?'#choose-search-foods':fridge?'#choose-have':stepIndex!==null?`[data-step-food="${stepIndex}"]`:'#add-ingredient';
   const restoreFocus=editorReturn(stepIndex!==null?`[data-toggle-step="${stepIndex}"]`:opener,opener);
-  const existing = new Set(fridge || search ? [] : stepIndex !== null ? ed.stepRows[stepIndex].foods.map(id => foodLabel(ed.ingredientRows.find(r => r.id === id))).filter(Boolean) : activeFoods().map(foodLabel).filter(Boolean));
-  const selected = new Set((search ? S.searchFoods : fridge ? S.have : []).map(canonicalFood)); let category = search ? '全部' : '常用', subgroup = '', query = '';
+  const existing = new Set(also ? [...alsoNames(ed.also), ...activeFoods().map(foodLabel)] : fridge || search ? [] : stepIndex !== null ? ed.stepRows[stepIndex].foods.map(id => foodLabel(ed.ingredientRows.find(r => r.id === id))).filter(Boolean) : activeFoods().map(foodLabel).filter(Boolean));
+  const selected = new Set((search ? S.searchFoods : fridge ? S.have : []).map(canonicalFood)); let category = search ? '全部' : '常用', subgroup = '', query = '', choosingPart = '';
   const used = S.recipes.flatMap(r => [...new Set(recipeIngredientLines(r).map(ingName).map(canonicalFood))]).filter(Boolean);
   const recipeNames = [...new Set(used)];
   const savedCommon = store.get('commonIngredients', []);
@@ -1543,7 +1641,7 @@ function openIngredientPicker(target = 'recipe') {
 
   const categories = ['全部', '常用', ...FOOD_CATALOG.map(([cat]) => cat)];
   root.innerHTML = `<div class="overlay picker-overlay"><section class="dialog food-picker" role="dialog" aria-modal="true" aria-labelledby="food-picker-title">
-    <header class="picker-head"><div class="row-title"><h2 id="food-picker-title">${search ? '選食材找食譜' : fridge ? '家裡有哪些食材？' : '選食材'}</h2><button type="button" class="row-action" id="food-cancel">取消</button></div><p class="hint">${search ? '選幾樣食材，找同時包含它們的食譜。' : '點一下選取，可以一次加入好幾樣。'}</p>
+    <header class="picker-head"><div class="row-title"><h2 id="food-picker-title">${also ? '也能這樣煮' : search ? '選食材找食譜' : fridge ? '家裡有哪些食材？' : '選食材'}</h2><button type="button" class="row-action" id="food-cancel">取消</button></div><p class="hint">${also ? '可選多樣，不會加進原食譜的備料清單。' : search ? '也會找出家人記下的其他做法。' : '點一下選取，可以一次加入好幾樣。'}</p>
     <input id="food-search" class="search" type="search" aria-label="搜尋食材" placeholder="找食材，例如：蛋、青菜" autocomplete="off">
     <details id="food-category-menu"><summary id="food-category-label">分類：常用 ▾</summary><div class="category-grid" id="food-categories">${categories.map(cat => `<button type="button" class="chip ${cat === category ? 'on' : ''}" data-food-category="${esc(cat)}" aria-pressed="${cat === category}">${esc(cat)}</button>`).join('')}</div></details><div class="chips wrapchips" id="food-subgroups"></div><p class="hint" id="food-context">點食材右上角的星星，加入或移除常用。</p></header>
     <div class="picker-body"><div id="food-grid" class="food-grid"></div><p id="food-empty" class="hint" hidden></p><button class="btn btn-secondary btn-block" id="food-browse" type="button" hidden>選擇食材分類</button><button class="btn btn-secondary btn-block" id="food-custom" type="button">找不到？自己新增食材</button><div id="food-custom-fields" hidden><label class="fl" for="food-custom-name">食材名稱</label><input class="field" id="food-custom-name" maxlength="60" placeholder="例如：媽媽自製的辣椒醬"><label class="fl" for="food-custom-category">分類</label><select class="field" id="food-custom-category">${foodCategoryOptions()}</select><button class="btn btn-secondary btn-block" id="food-custom-add" type="button">新增並選取</button><p id="food-custom-error" role="alert"></p></div></div>
@@ -1552,26 +1650,40 @@ function openIngredientPicker(target = 'recipe') {
   const close = () => { S.refreshFoodPicker = null; root.innerHTML = ''; root.onclick = root.oninput = root.onkeydown = null; restoreFocus(); };
   const render = () => {
     const catalogNames = FOOD_CATALOG.flatMap(([, names]) => names);
-    const latestNames = S.recipes.flatMap(r => recipeIngredientLines(r).map(ingName).map(canonicalFood)).filter(Boolean);
+    const latestNames = S.recipes.flatMap(r => {
+      const names=recipeIngredientLines(r).map(ingName).map(canonicalFood);
+      if(search)names.push(...alsoData(stepDocument(r.steps)).foods.map(canonicalFood));
+      return names;
+    }).filter(Boolean);
     const allNames = [...new Set([...catalogNames, ...latestNames, ...common, ...selected])];
     const names = (query.trim() || category === '全部') ? allNames : category === '常用' ? [...common] : subgroup ? FOOD_GROUPS[category][subgroup] : FOOD_CATALOG.find(([c]) => c === category)[1];
-    const shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + foodPartOptions(n).join('')).includes(query.trim()));
+    let shown = names.filter(n => n !== '糖').filter(n => (n + (FOOD_ALIASES[n] || []).join('') + foodPartOptions(n).join('')).includes(query.trim()));
+    if(also && query.trim()) {
+      // Searching a species directly lets the writer choose it in a single tap.
+      const parts=shown.flatMap(n=>foodPartOptions(n).filter(p=>p.includes(query.trim())).map(p=>`${n}（${p}）`));
+      shown=[...new Set([...parts,...shown])];
+    }
+    if(choosingPart)shown=[choosingPart,...foodPartOptions(choosingPart).map(p=>`${choosingPart}（${p}）`)];
+    const variantMenu=n=>also && !choosingPart && !proteinInfo(n)?.part && foodPartOptions(n).length;
     $('#food-category-label').textContent = `分類：${category} ▾`;
     $('#food-context').textContent = query.trim() ? '搜尋所有分類（含肉類部位與魚種）' : category === '常用' ? '點食材右上角的星星，加入或移除常用。' : category === '肉類' ? (search ? '選雞肉、豬肉或牛肉，包含各部位的食譜。' : '先選肉類，加入後再選部位。') : category === '魚與海鮮' ? (search ? '選「魚」會包含各種魚的食譜。' : '選「魚」後，可以再選魚種。') : '點選需要的食材，選好的會保留。';
     $('#food-subgroups').innerHTML = !query.trim() && FOOD_GROUPS[category] ? ['', ...Object.keys(FOOD_GROUPS[category])].map(g => `<button class="chip ${g === subgroup ? 'on' : ''}" data-food-subgroup="${esc(g)}" aria-pressed="${g === subgroup}" type="button">${esc(g || '全部' + category)}</button>`).join('') : '';
-    $('#food-grid').innerHTML = shown.map(n => `<div class="food-card"><button type="button" class="food-option ${selected.has(n) ? 'chosen' : ''}" data-food="${esc(n)}" aria-pressed="${selected.has(n)}" ${existing.has(n) ? 'disabled' : ''}>${ingSvg(ingIcon(n), 'picker-art')}<span>${esc(n === '菜脯' ? '菜脯（蘿蔔乾）' : n)}</span>${existing.has(n) ? '<small>已加入</small>' : selected.has(n) ? '<small>✓ 已選</small>' : ''}</button><button type="button" class="food-star ${common.has(n) ? 'on' : ''}" data-food-star="${esc(n)}" aria-label="${esc(n)}：${common.has(n) ? '移除常用' : '加入常用'}" aria-pressed="${common.has(n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button></div>`).join('');
+    if(also && (category==='肉類'||category==='魚與海鮮'))$('#food-context').textContent='點肉類或魚，可以再選部位或魚種。';
+    if(choosingPart)$('#food-context').textContent='可以選多種，選完按下方加入。';
+    $('#food-grid').innerHTML = (choosingPart?'<button type="button" class="row-action also-back" id="also-back">‹ 返回選其他食材</button>':'')+shown.map(n => `<div class="food-card"><button type="button" class="food-option ${selected.has(n) ? 'chosen' : ''}" data-food="${esc(n)}" aria-pressed="${selected.has(n)}" ${existing.has(n) && !variantMenu(n) ? 'disabled' : ''}>${ingSvg(ingIcon(n), 'picker-art')}<span>${esc(n===choosingPart?'不限種類':choosingPart?proteinInfo(n)?.part||n:n === '菜脯' ? '菜脯（蘿蔔乾）' : n)}</span>${variantMenu(n)?'<small>選種類 ›</small>':existing.has(n) ? '<small>已加入</small>' : selected.has(n) ? '<small>✓ 已選</small>' : ''}</button><button type="button" ${also && proteinInfo(n)?.part?'hidden':''} class="food-star ${common.has(n) ? 'on' : ''}" data-food-star="${esc(n)}" aria-label="${esc(n)}：${common.has(n) ? '移除常用' : '加入常用'}" aria-pressed="${common.has(n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button></div>`).join('');
     const emptyCommon = !query.trim() && category === '常用' && !common.size;
     $('#food-empty').hidden = shown.length > 0;
     $('#food-empty').textContent = emptyCommon ? '還沒有常用食材。先選分類，再點食材右上角的 ☆。' : '沒有找到這樣食材，可以自己新增。';
     $('#food-browse').hidden = !emptyCommon;
     $('#food-selected').innerHTML = [...selected].map(n => `<button class="chip on" type="button" data-unselect="${esc(n)}" aria-label="取消選取${esc(n)}">${esc(n)} ×</button>`).join('');
     $('#food-add').disabled = !search && selected.size === 0 && (!fridge || S.have.length === 0);
-    $('#food-add').textContent = search ? (selected.size ? `找包含這 ${selected.size} 樣的食譜` : '不篩選食材') : fridge ? (selected.size ? `用這 ${selected.size} 樣找菜` : (S.have.length ? '清空已選食材' : '先選食材')) : selected.size ? `加入 ${selected.size} 樣食材` : '先選食材';
+    $('#food-add').textContent = search ? (selected.size ? `用這 ${selected.size} 樣找食譜` : '不篩選食材') : fridge ? (selected.size ? `用這 ${selected.size} 樣找菜` : (S.have.length ? '清空已選食材' : '先選食材')) : selected.size ? `加入 ${selected.size} 樣食材` : '先選食材';
     root.querySelectorAll('[data-food-category]').forEach(b => { const on = b.dataset.foodCategory === category; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   };
   root.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'food-cancel') { close(); return; }
+    if (b.id === 'also-back') { choosingPart=''; render(); return; }
     if (b.id === 'food-browse') { $('#food-category-menu').open = true; $('#food-category-label').focus(); return; }
     if (b.dataset.foodStar !== undefined) {
       const name = b.dataset.foodStar, wasCommon = common.has(name);
@@ -1585,9 +1697,23 @@ function openIngredientPicker(target = 'recipe') {
       (next || $('#food-category-label')).focus();
       return;
     }
-    if (b.dataset.foodCategory) { category = b.dataset.foodCategory; subgroup = ''; query = ''; $('#food-search').value = ''; $('#food-category-menu').open = false; render(); return; }
-    if (b.dataset.foodSubgroup !== undefined) { subgroup = b.dataset.foodSubgroup; render(); return; }
-    if (b.dataset.food) { const name = b.dataset.food; selected.has(name) ? selected.delete(name) : selected.add(name); render(); return; }
+    if (b.dataset.foodCategory) { choosingPart=''; category = b.dataset.foodCategory; subgroup = ''; query = ''; $('#food-search').value = ''; $('#food-category-menu').open = false; render(); return; }
+    if (b.dataset.foodSubgroup !== undefined) { choosingPart=''; subgroup = b.dataset.foodSubgroup; render(); return; }
+    if (b.dataset.food) {
+      const name=b.dataset.food;
+      if(also && !choosingPart && !proteinInfo(name)?.part && foodPartOptions(name).length) {
+        choosingPart=name; render(); $('#also-back').focus(); return;
+      }
+      if(selected.has(name))selected.delete(name);
+      else {
+        if(also && foodPartOptions(name).length){
+          const base=canonicalFood(name);
+          for(const other of selected)if(canonicalFood(other)===base && (other===base || name===base))selected.delete(other);
+        }
+        selected.add(name);
+      }
+      render(); return;
+    }
     if (b.dataset.unselect) { selected.delete(b.dataset.unselect); render(); return; }
     if (b.id === 'food-custom') { $('#food-custom-fields').hidden = false; $('#food-custom-name').value = query.trim(); $('#food-custom-name').focus(); return; }
     if (b.id === 'food-custom-add') {
@@ -1599,6 +1725,14 @@ function openIngredientPicker(target = 'recipe') {
       catch(err){if($('#food-custom-add')===b)$('#food-custom-error').textContent=err.message;}
       finally{b.disabled=false;b.textContent='新增並選取';}return;
     }
+    if (b.id === 'food-add' && also) {
+      if(E!==ed || !selected.size)return;
+      for(const name of selected) {
+        const f=linkFood({name});
+        if(!ed.also.foods.some(row=>foodLabel(row)===foodLabel(f)))ed.also.foods.push(f);
+      }
+      renderAlsoFoods(); syncRecipeRows(false); close(); return;
+    }
     if (b.id === 'food-add' && search) { S.searchFoods = [...selected]; S.scroll.home = 0; close(); renderSearchFoods(); renderList(); renderToday(); return; }
     if (b.id === 'food-add' && fridge) { S.have = [...selected]; saveHave(); close(); return; }
     if (b.id === 'food-add' && selected.size && E === ed && stepIndex !== null) { close(); addStepFoods(stepIndex, [...selected]); restoreFocus(); return; }
@@ -1609,7 +1743,7 @@ function openIngredientPicker(target = 'recipe') {
       $(`[data-pick-amount="${first}"]`)?.focus();
     }
   };
-  root.oninput = e => { if (e.target.id === 'food-search') { query = e.target.value; render(); } };
+  root.oninput = e => { if (e.target.id === 'food-search') { choosingPart=''; query = e.target.value; render(); } };
   root.onkeydown = e => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key === 'Tab') {
@@ -1625,6 +1759,71 @@ function openIngredientPicker(target = 'recipe') {
 }
 
 // Structured steps remain in the existing steps field; old plain-text recipes still work.
+// Other foods that suit this method are suggestions, never extra recipe portions.
+function alsoData(doc) {
+  const raw=doc?.also;
+  const note=typeof raw?.note==='string'?raw.note:'';
+  const seen=new Set(), foods=[];
+  for(const f of Array.isArray(raw?.foods)?raw.foods:[]) {
+    if(!f || typeof f.name!=='string' || !f.name.trim())continue;
+    const row=linkFood({foodId:typeof f.foodId==='string'?f.foodId:'',name:f.name.trim()});
+    const key=foodLabel(row);
+    if(key && !seen.has(key)){seen.add(key);foods.push(row);}
+  }
+  return {foods,note};
+}
+function alsoNames(also) { return also.foods.map(foodLabel); }
+function alsoPanel(value) {
+  const {foods,note}=alsoData(stepDocument(value));
+  if(!foods.length && !note.trim())return '';
+  const tags=foods.map(f=>`<span class="also-tag">${chipIcon(f)}${esc(foodLabel(f))}</span>`).join('');
+  return `<section class="also-panel"><h2>${foods.length?'也能這樣煮':'備註'}</h2>${tags?`<div class="also-tags">${tags}</div>`:''}${note.trim()?`<p>${esc(note)}</p>`:''}</section>`;
+}
+function updateAlsoSummary() {
+  const editor=E.also, names=alsoNames(editor);
+  const summary=$('#also-summary');
+  if(summary)summary.textContent=names.length?names.slice(0,2).join('、')+(names.length>2?` 等 ${names.length} 樣`:''):editor.note.trim()?'已寫備註':'其他適合的食材、備註（選填）';
+}
+function renderAlsoFoods() {
+  const list=$('#also-foods'); if(!list || !E?.also)return;
+  list.innerHTML=E.also.foods.map((f,i)=>`<button type="button" class="also-tag" data-remove-also="${i}" aria-label="移除${esc(foodLabel(f))}">${chipIcon(f)}<span>${esc(foodLabel(f))}</span><span aria-hidden="true">×</span></button>`).join('');
+  updateAlsoSummary();
+}
+function setupAlsoEditor() {
+  const ed=E, panel=$('#also-editor'), input=$('#also-note');
+  if(!panel || !input)return;
+  input.value=ed.also.note;
+  panel.open=!!(ed.also.foods.length || ed.also.note.trim());
+  // Reveal the last field above the fixed save buttons only when the user expands it.
+  panel.querySelector('summary').addEventListener('click',()=>{
+    if(panel.open)return;
+    requestAnimationFrame(()=>{
+      if(E===ed && panel.open)panel.scrollIntoView({block:'nearest'});
+    });
+  });
+  renderAlsoFoods();
+  $('#add-also').onclick=()=>openIngredientPicker('also');
+  $('#also-foods').onclick=e=>{
+    const b=e.target.closest('[data-remove-also]');if(!b || E!==ed)return;
+    const i=+b.dataset.removeAlso;
+    ed.also.foods.splice(i,1); renderAlsoFoods(); syncRecipeRows(false);
+    ($(`[data-remove-also="${i}"]`)||$('#add-also')).focus({preventScroll:true});
+  };
+  input.oninput=()=>{
+    if(E!==ed)return;
+    ed.also.note=input.value;
+    updateAlsoSummary();
+    writeStepDocument(); ed.saveDraft();
+  };
+}
+function writeStepDocument(foods=activeFoods().map(linkFood)) {
+  const doc={mbSteps:1,items:E.stepRows.map(s=>({...s})),foods};
+  if(E.also && (E.also.foods.length || E.also.note.trim()))doc.also=E.also;
+  else if(E.hadAlso)doc.also=null; // An intentional clear differs from an older editor omitting the field.
+  $('#f-steps').value=JSON.stringify(doc);
+}
+
+
 function recipeIngredientLines(recipe) {
   const structured = stepDocument(recipe.steps);
   const foods = structured ? structured.foods : lines(recipe.ingredients).map(line => {
@@ -1709,6 +1908,8 @@ function recipeDraftContent(recipe) {
   const content = {};
   for (const key of ['title','category','servings','time']) content[key] = data[key].trim();
   content.photos = data.photos;
+  const also=alsoData(stepDocument(data.steps));
+  content.also={foods:also.foods.map(f=>[foodIdentity(f),foodLabel(f)]),note:also.note.trim()};
   content.foods = foods.map(f => ({name:foodLabel(f), amount:foodAmount(f), legacy:!!f.legacy, ratioBase:f.ratioBase ? foodIdentity(f.ratioBase) : ''}));
   content.steps = steps.map(s => ({text:s.text.trim(), action:s.action.trim(), heat:s.heat.trim(), duration:s.duration.trim(), foods:s.foods.map(id=>foods.findIndex(f=>f.id===id)).filter(i=>i>=0)})).filter(s=>s.text||s.action||s.heat||s.duration||s.foods.length);
   return content;
@@ -1716,7 +1917,7 @@ function recipeDraftContent(recipe) {
 function recipeDraftSignature(recipe) { return JSON.stringify(recipeDraftContent(recipe)); }
 function hasRecipeDraftContent(recipe) {
   const c = recipeDraftContent(recipe);
-  return !!(c.title || c.category || c.servings || c.time || c.photos.length || c.foods.some(f=>f.name.trim()||f.amount.trim()) || c.steps.length);
+  return !!(c.title || c.category || c.servings || c.time || c.photos.length || c.also.foods.length || c.also.note || c.foods.some(f=>f.name.trim()||f.amount.trim()) || c.steps.length);
 }
 function getRecipeDraft(key, base = null) {
   const draft = store.get(key);
@@ -1730,6 +1931,12 @@ function getRecipeDraft(key, base = null) {
 function initRecipeRows(f, draft) {
   const rows = editableRecipeRows(f, draft);
   E.ingredientRows = rows.foods; E.stepRows = rows.steps;
+  const inputDoc=stepDocument(f.steps);
+  const baseDoc=draft && E.id?stepDocument(byId(E.id)?.steps):null;
+  const alsoDoc=baseDoc?.also && !Object.prototype.hasOwnProperty.call(inputDoc||{},'also')?baseDoc:inputDoc;
+  E.also=alsoData(alsoDoc);
+  E.hadAlso=!!(alsoDoc?.also || baseDoc?.also || inputDoc?.also===null);
+  if(alsoDoc!==inputDoc)writeStepDocument();
   const legacyTips = String(f.tips || '').trim();
   E.openStep = E.stepRows[draft ? E.stepRows.length-1 : 0];
   renderIngredientRows(); renderStepRows();
@@ -1740,8 +1947,7 @@ function initRecipeRows(f, draft) {
 function syncRecipeRows(refreshMaterials = true) {
   const foods = activeFoods().map(linkFood);
   $('#f-ing').value = ingredientTotals(foods).map(r => [r.name, r.amount].filter(Boolean).join(' ')).join('\n');
-  const items = E.stepRows.map(s => ({...s}));
-  $('#f-steps').value = JSON.stringify({mbSteps:1, items, foods});
+  writeStepDocument(foods);
   if (refreshMaterials) renderIngredientRows();
   else renderIngredientTotals();
   document.querySelectorAll('[data-step-summary]').forEach(el => { el.innerHTML = stepSummaryHtml(+el.dataset.stepSummary); });
@@ -1995,7 +2201,7 @@ function renderStepRows() {
 function openRecipePreview() {
   syncRecipeRows(); const data=collect(), root=$('#modal-root'), steps=recipeStepEntries(data.steps);
   const close=()=>{root.innerHTML='';root.onclick=root.oninput=root.onkeydown=null;$('#preview-recipe').focus();};
-  root.innerHTML=`<div class="overlay picker-overlay"><section class="dialog recipe-preview" role="dialog" aria-modal="true" aria-labelledby="preview-heading"><header class="picker-head"><div class="row-title"><h2 id="preview-heading">家人看到的樣子</h2><button class="row-action" id="preview-close" type="button">繼續編輯</button></div></header><div class="picker-body"><h1>${esc(data.title||'還沒填菜名')}</h1>${[data.servings,data.time,data.category].filter(Boolean).length?`<p class="hint">${[data.servings,data.time,data.category].filter(Boolean).map(esc).join(' · ')}</p>`:''}${E.photos.length?`<div class="preview-photos">${E.photos.map(p=>p.preview?`<img src="${esc(p.preview)}" alt="成品照片">`:p.id?imgTag(p.id,600,'成品照片'):'').join('')}</div>`:''}<h2>食材</h2><ul class="auto-ingredients">${ingredientTotals(activeFoods()).map(r=>`<li>${ingSvg(ingIcon(r),'editor-art')}<span>${esc(foodLabel(r))}</span><strong>${esc(foodAmount(r)||'份量未填')}</strong></li>`).join('')||'<li>還沒填食材</li>'}</ul><h2>做法</h2>${steps.length?`<ol class="preview-steps">${steps.map(s=>`<li>${stepContent(s)}</li>`).join('')}</ol>`:'<p class="hint">還沒填步驟</p>'}${data.tips?`<h2>調味與小提醒</h2><p class="preview-tips">${esc(data.tips)}</p>`:''}</div><footer class="picker-footer"><button type="button" class="btn btn-primary btn-block" id="preview-back">繼續編輯</button></footer></section></div>`;
+  root.innerHTML=`<div class="overlay picker-overlay"><section class="dialog recipe-preview" role="dialog" aria-modal="true" aria-labelledby="preview-heading"><header class="picker-head"><div class="row-title"><h2 id="preview-heading">家人看到的樣子</h2><button class="row-action" id="preview-close" type="button">繼續編輯</button></div></header><div class="picker-body"><h1>${esc(data.title||'還沒填菜名')}</h1>${[data.servings,data.time,data.category].filter(Boolean).length?`<p class="hint">${[data.servings,data.time,data.category].filter(Boolean).map(esc).join(' · ')}</p>`:''}${E.photos.length?`<div class="preview-photos">${E.photos.map(p=>p.preview?`<img src="${esc(p.preview)}" alt="成品照片">`:p.id?imgTag(p.id,600,'成品照片'):'').join('')}</div>`:''}<h2>食材</h2><ul class="auto-ingredients">${ingredientTotals(activeFoods()).map(r=>`<li>${ingSvg(ingIcon(r),'editor-art')}<span>${esc(foodLabel(r))}</span><strong>${esc(foodAmount(r)||'份量未填')}</strong></li>`).join('')||'<li>還沒填食材</li>'}</ul><h2>做法</h2>${steps.length?`<ol class="preview-steps">${steps.map(s=>`<li>${stepContent(s)}</li>`).join('')}</ol>`:'<p class="hint">還沒填步驟</p>'}${data.tips?`<h2>調味與小提醒</h2><p class="preview-tips">${esc(data.tips)}</p>`:''}${alsoPanel(data.steps)}</div><footer class="picker-footer"><button type="button" class="btn btn-primary btn-block" id="preview-back">繼續編輯</button></footer></section></div>`;
   root.onclick=e=>{const b=e.target.closest('button');if(b&&(b.id==='preview-close'||b.id==='preview-back'))close();};
   root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const first=$('#preview-close'),last=$('#preview-back');if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
   scanPrivatePhotos(); $('#preview-close').focus();
@@ -2152,6 +2358,15 @@ function renderEditor(id) {
       <div class="chips wrapchips" id="fcats">${cats.map(c => `<button type="button" class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <input class="field" id="f-cat" maxlength="30" aria-label="自訂分類" placeholder="或自己打一個分類">
     </details>
+    <details class="extras also-editor" id="also-editor">
+      <summary>${IC.leaf}<span>也能這樣煮<span class="hint" id="also-summary">選填</span></span></summary>
+      <div class="also-edit-body">
+        <div class="also-tags" id="also-foods"></div>
+        <button type="button" id="add-also" class="btn btn-secondary btn-block">＋ 選其他食材</button>
+        <label for="also-note">備註</label>
+        <textarea class="field" id="also-note" rows="2" maxlength="1000" placeholder="例如：換成地瓜葉，梗要先下鍋。"></textarea>
+      </div>
+    </details>
     <div class="draft-actions"><button class="link" id="keep-draft" type="button">先留著，下次繼續</button><button class="link-danger" id="drop-draft" type="button">放棄這次內容</button></div>
     ${r ? `<div class="danger-zone"><button class="link-danger" id="del" type="button">刪除這道食譜</button></div>` : ''}
     <div class="savebar"><p id="draft-status" role="status">內容只暫存在這支裝置，儲存後${DEMO ? '會加入示範食譜' : '全家才看得到'}。</p><div class="save-actions"><button class="btn btn-secondary" id="preview-recipe" type="button">預覽</button><button class="btn btn-primary" id="save" type="button">儲存食譜</button></div></div>
@@ -2174,7 +2389,8 @@ function renderEditor(id) {
   };
   E.saveDraft = saveDraft;
   initRecipeRows(f, draftBody ? draft : null);
-  app.querySelectorAll('.field').forEach(el => el.addEventListener('input', saveDraft));
+  setupAlsoEditor();
+  app.querySelectorAll('.field').forEach(el => { if(el.id!=='also-note')el.addEventListener('input', saveDraft); });
   $('#f-ing').addEventListener('input', debounce(renderIngPrev, 250));
   $('#f-cat').addEventListener('input', () => markCat($('#f-cat').value.trim()));
   $('#fcats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; setCat(E.cat === b.dataset.c ? '' : b.dataset.c); saveDraft(); };
